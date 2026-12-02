@@ -44,13 +44,20 @@ class HomeMockServer implements HomeServer {
       categories: catalog.categories,
       activities: [
         ...published.map(HomeActivityModel.fromJson),
-        ...catalog.activities,
+        ...catalog.activities.map(
+          (item) => HomeActivityModel.fromJson({
+            ...item.toJson(),
+            'isVip': _sampleVip(item.id),
+          }),
+        ),
       ],
       companions: catalog.companions
           .where((companion) => companion.id != viewerId)
           .map(
-            (companion) =>
-                companion.copyWith(isInvited: invited.contains(companion.id)),
+            (companion) => HomeCompanionModel.fromJson({
+              ...companion.toJson(),
+              'isVip': _sampleVip(companion.id),
+            }).copyWith(isInvited: invited.contains(companion.id)),
           )
           .toList(),
     );
@@ -62,3 +69,12 @@ class HomeMockServer implements HomeServer {
     await ActivityInviteMockRepository(_store).submit(params);
   }
 }
+
+/// 稳定伪随机样本，仅用于预置目录，用户新发布内容不伪造会员身份。
+bool _sampleVip(String id) =>
+    id.codeUnits.fold<int>(
+          17,
+          (hash, unit) => (hash * 31 + unit) & 0x7fffffff,
+        ) %
+        3 ==
+    0;

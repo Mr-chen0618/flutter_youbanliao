@@ -1,3 +1,6 @@
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../purchases/presentation/providers/apple_purchase_provider.dart';
+import '../../../../shared/widgets/images/vip_badge.dart';
 import '../../../activity/presentation/pages/my_activities_page.dart';
 import '../../../../shared/widgets/layout/companion_backdrop_widget.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +37,15 @@ class ProfilePage extends ConsumerWidget {
     final account =
         ref.watch(profileProvider).value ?? ref.read(userBlocProvider).state;
     final profile = account.profile;
+    final controller = ref.watch(applePurchaseControllerProvider);
+    final purchase =
+        ref.watch(applePurchaseStateProvider).value ?? controller.state;
+    final accountId = ref.watch(authSessionProvider).value?.accountId;
+    final expiresAt = purchase.entitlements[accountId]?.vipExpiresAt;
+    final isVip =
+        account.isSignedIn &&
+        expiresAt != null &&
+        expiresAt.isAfter(DateTime.now());
     final following =
         ref.watch(followedActivityPublisherIdsProvider).value?.length ?? 0;
     return ColoredBox(
@@ -81,14 +93,22 @@ class ProfilePage extends ConsumerWidget {
                             arguments: profile.id,
                           )
                         : null,
-                    child: Text(
-                      account.isSignedIn ? profile.name : '未登录',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            account.isSignedIn ? profile.name : '未登录',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 18.sp,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ),
+                        if (isVip) ...[SizedBox(width: 4.w), const VipBadge()],
+                      ],
                     ),
                   ),
                   if (account.isSignedIn) ...[
@@ -135,7 +155,7 @@ class ProfilePage extends ConsumerWidget {
                       ],
                     ),
                     SizedBox(height: 12.h),
-                    _vip(context),
+                    _vip(context, isVip: isVip),
                     SizedBox(height: 8.h),
                     Row(
                       children: [
@@ -190,12 +210,17 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  Widget _vip(BuildContext context) => SizedBox(
+  Widget _vip(BuildContext context, {required bool isVip}) => SizedBox(
     height: 69.h,
     child: Stack(
       fit: StackFit.expand,
       children: [
-        _asset('vip_card', fit: BoxFit.fill),
+        AppImage(
+          src: isVip
+              ? 'assets/profile/profile_vip_active_card.svg'
+              : 'assets/profile/profile_v2_vip_card.svg',
+          fit: BoxFit.fill,
+        ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 16.w),
           child: Row(
@@ -208,7 +233,9 @@ class ProfilePage extends ConsumerWidget {
                     Text(
                       'VIP会员',
                       style: TextStyle(
-                        color: const Color(0xFF004867),
+                        color: isVip
+                            ? const Color(0xFF713900)
+                            : const Color(0xFF004867),
                         fontSize: 18.sp,
                         fontWeight: FontWeight.w900,
                       ),
@@ -228,10 +255,15 @@ class ProfilePage extends ConsumerWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      _asset('vip_button', fit: BoxFit.fill),
+                      AppImage(
+                        src: isVip
+                            ? 'assets/profile/profile_vip_active_button.svg'
+                            : 'assets/profile/profile_v2_vip_button.svg',
+                        fit: BoxFit.fill,
+                      ),
                       Center(
                         child: Text(
-                          '前往开通',
+                          isVip ? '续费订阅' : '前往开通',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 13.sp,

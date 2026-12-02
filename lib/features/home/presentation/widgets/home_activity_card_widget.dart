@@ -1,3 +1,4 @@
+import '../../../../shared/widgets/images/vip_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -62,7 +63,24 @@ class _HomeActivityCardWidgetState extends State<HomeActivityCardWidget> {
                     ),
                   ),
                   SizedBox(height: 6.h),
-                  homeText(widget.activity.title, 16, weight: FontWeight.w500),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: homeText(
+                          widget.activity.title,
+                          16,
+                          weight: FontWeight.w500,
+                          color: widget.activity.isVip
+                              ? const Color(0xFFE37928)
+                              : homeInk,
+                        ),
+                      ),
+                      if (widget.activity.isVip) ...[
+                        SizedBox(width: 4.w),
+                        const VipBadge(),
+                      ],
+                    ],
+                  ),
                   SizedBox(height: 4.h),
                   homeText(widget.activity.description, 11, color: homeMuted),
                   SizedBox(height: 8.h),

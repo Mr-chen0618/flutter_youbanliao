@@ -77,3 +77,7 @@ auth/accounts另支持可选suspendedAccounts，键为手机号，值为reason�
 ### 2026-11-25 视频拉黑效果
 
 新增行为只读取现有账号messages.blocked线程peerId/id，与稳定视频作者ID匹配后派生可见列表；不新增账号字段或改写媒体目录。解除黑名单会恢复该作者视频，账号切换重新派生目录，目录变化销毁旧播放器。实现完成，独立播放器回归由tester记录，设备播放未验证。
+
+## 2026-12-02 首页 VIP 展示样本
+
+HomeActivityModel/HomeCompanionModel新增可选布尔isVip（缺失默认false），toJson及友伴copyWith保留。打包样本不变；HomeMockServer对预置目录按稳定ID哈希模3临时派生展示标记，活动8/24、友伴6/20；新发布内容不随机赋值。不发放或改写账号购买权益，本人仍以当前账号购买账本到期时间判断。模型静态分析通过，Widget执行因宿主flutter_tester缺失未验；详情及下一步见[开发记录](../ui-structure/profile-membership-coins-2026-11-17.md#2026-12-02-vip-标识与会员入口双态)。

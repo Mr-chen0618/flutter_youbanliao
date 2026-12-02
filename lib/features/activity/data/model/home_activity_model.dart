@@ -1,6 +1,7 @@
 class HomeActivityModel {
   const HomeActivityModel({
     required this.id,
+    this.isVip = false,
     required this.title,
     required this.description,
     required this.time,
@@ -10,6 +11,7 @@ class HomeActivityModel {
     this.category = '',
   });
   final String id;
+  final bool isVip;
   final String title;
   final String description;
   final String time;
@@ -20,6 +22,7 @@ class HomeActivityModel {
   factory HomeActivityModel.fromJson(Map<String, dynamic> json) =>
       HomeActivityModel(
         id: json['id'] as String,
+        isVip: json['isVip'] as bool? ?? false,
         title: json['title'] as String,
         description: json['description'] as String,
         time: json['time'] as String,
@@ -30,6 +33,7 @@ class HomeActivityModel {
       );
   Map<String, dynamic> toJson() => {
     'id': id,
+    'isVip': isVip,
     'title': title,
     'description': description,
     'time': time,

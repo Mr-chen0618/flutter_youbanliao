@@ -1,6 +1,7 @@
 class HomeCompanionModel {
   HomeCompanionModel({
     required this.id,
+    this.isVip = false,
     this.businessId,
     required this.name,
     required this.avatar,
@@ -19,6 +20,7 @@ class HomeCompanionModel {
        interests = List.unmodifiable(interests),
        categoryIds = List.unmodifiable(categoryIds);
   final String id;
+  final bool isVip;
   final String? businessId;
   String get displayId => businessId ?? id;
   final String name;
@@ -37,6 +39,7 @@ class HomeCompanionModel {
   factory HomeCompanionModel.fromJson(Map<String, dynamic> json) =>
       HomeCompanionModel(
         id: json['id'] as String,
+        isVip: json['isVip'] as bool? ?? false,
         businessId: json['businessId'] as String?,
         name: json['name'] as String,
         avatar: json['avatar'] as String,
@@ -54,6 +57,7 @@ class HomeCompanionModel {
       );
   Map<String, dynamic> toJson() => {
     'id': id,
+    'isVip': isVip,
     if (businessId != null) 'businessId': businessId,
     'name': name,
     'avatar': avatar,
@@ -71,6 +75,7 @@ class HomeCompanionModel {
   };
   HomeCompanionModel copyWith({bool? isInvited}) => HomeCompanionModel(
     id: id,
+    isVip: isVip,
     businessId: businessId,
     name: name,
     avatar: avatar,

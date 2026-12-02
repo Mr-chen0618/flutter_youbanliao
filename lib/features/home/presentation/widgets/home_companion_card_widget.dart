@@ -1,3 +1,4 @@
+import '../../../../shared/widgets/images/vip_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -80,9 +81,16 @@ class _HomeCompanionCardWidgetState extends State<HomeCompanionCardWidget> {
                         widget.person.name,
                         15,
                         weight: FontWeight.w500,
+                        color: widget.person.isVip
+                            ? const Color(0xFFE37928)
+                            : homeInk,
                       ),
                     ),
                   ),
+                  if (widget.person.isVip) ...[
+                    SizedBox(width: 4.w),
+                    const VipBadge(),
+                  ],
                   if (widget.person.isVerified) ...[
                     SizedBox(width: 4.w),
                     homeAsset(HomeAssets.companionVerifiedIcon, 16),

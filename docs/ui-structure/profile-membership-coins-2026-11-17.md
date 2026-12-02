@@ -28,3 +28,13 @@ Figma 文件 `sZdTOBC0a94JYUYKgAJr8e` 的「设计中」页面包含两张新增
 ### 2026-11-25 充值问题反馈入口
 
 用户追加充值页底部协议旁蓝色“充值遇到问题？”入口。已在原协议Wrap内增加仅金币充值显示的TextButton（蓝色#1890FF），通过AppNavigator打开既有FeedbackPage；会员页不显示。沿用Wrap支持窄屏换行，保留充值协议新链接与原购买行为。涉及profile_shop_page.dart。实现完成，下一步tester检查点击目的页、会员不显示及窄屏；未做设备视觉验收或构建。
+
+## 2026-12-02 VIP 标识与会员入口双态
+
+范围：Figma `4039:14657` 下会员中心 `4039:14111`、友伴昵称 `4039:14251`、活动 `4039:14427`、我的 `4039:14669`。已读取各节点高保真上下文及截图。第五项权益为“增加活动热度”，排在权益卡第三行左侧；卡片最小高度137。
+
+已完成：ProfilePage按当前auth账号的购买权益及到期时间显示昵称VIP标识；有效会员入口使用黄色卡与棕色“续费订阅”按钮，未开通/已到期保留“前往开通”，两者进入既有会员中心。VipBadge复用Figma原图（4039:14253，41.613×16），活动标题和友伴昵称展示橙色及标识。原图658×253，比例匹配。会员卡及按钮原SVG为343×69、76×30，对应布局槽位69.h、76.w×30.h，已由pubspec的assets/profile目录打包。
+
+首页MockServer仅对预置目录按稳定ID哈希取模3分配，活动8/24、友伴6/20（排除本人前），筛选/刷新保持稳定；新发布内容不随机授予会员。HomeActivityModel、HomeCompanionModel增加可选isVip，旧JSON默认false、序列化和copyWith保留。未修改购买、发放或真实服务。涉及profile_page、profile_shop_page、首页两卡、HomeMockServer、两模型及shared VipBadge和三份profile资源。
+
+验证：Dart格式化及同范围Dart analyze无问题；git diff --check通过。Flutter analyze因SDK缺少旧名analysis_server.dart.snapshot无法运行，改用SDK自带dart analyze。现有首页/个人资料/购买3个测试文件启动失败（0通过，3个加载失败），缺少darwin-x64/flutter_tester，见[专项记录](../testing/vip-2026-12-02.md)。未完成：本次无已知代码待办；未验证：原生视觉、会员购买返回后的双态设备操作、构建和测试用例执行。下一步恢复Flutter宿主测试组件后重跑专项命令，在设备检查非会员/有效会员/已过期三态及长昵称。

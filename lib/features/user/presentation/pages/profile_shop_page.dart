@@ -482,7 +482,7 @@ class _MemberBenefits extends StatelessWidget {
       ),
       SizedBox(height: 6.h),
       Container(
-        constraints: BoxConstraints(minHeight: 124.h),
+        constraints: BoxConstraints(minHeight: 137.h),
         padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 14.h),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20.r),
@@ -501,6 +501,13 @@ class _MemberBenefits extends StatelessWidget {
               children: [
                 Expanded(child: _benefit('优先推荐曝光')),
                 Expanded(child: _benefit('专属客服支持')),
+              ],
+            ),
+            SizedBox(height: 9.h),
+            Row(
+              children: [
+                Expanded(child: _benefit('增加活动热度')),
+                const Expanded(child: SizedBox()),
               ],
             ),
           ],
