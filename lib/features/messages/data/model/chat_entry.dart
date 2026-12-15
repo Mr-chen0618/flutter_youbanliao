@@ -25,6 +25,11 @@ class ChatEntry {
   final bool continuesGroup;
   final bool showDelivery;
   final ChatInvitation? invitation;
+  bool get countsAsMessage =>
+      kind != ChatEntryKind.voiceCall &&
+      kind != ChatEntryKind.videoCall &&
+      content.trim().isNotEmpty;
+
   factory ChatEntry.fromJson(Map<String, dynamic> json) => ChatEntry(
     json['content'] as String,
     gift: json['gift'] == null

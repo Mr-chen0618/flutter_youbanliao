@@ -81,9 +81,21 @@ class _ChatPageState extends ConsumerState<ChatPage>
     super.dispose();
   }
 
-  void _send(ChatEntry entry) {
-    if (entry.content.trim().isEmpty) return;
-    ref.read(messagesProvider.notifier).send(widget.threadId, entry);
+  bool _canSendMessage() {
+    if (!ref
+        .read(messagesProvider.notifier)
+        .isWaitingForReply(widget.threadId)) {
+      return true;
+    }
+    AppToast.show(MessageThread.waitingForReplyMessage);
+    return false;
+  }
+
+  bool _send(ChatEntry entry) {
+    if (entry.content.trim().isEmpty || !_canSendMessage()) return false;
+    if (!ref.read(messagesProvider.notifier).send(widget.threadId, entry)) {
+      return false;
+    }
     if (entry.kind == ChatEntryKind.text) _input.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {
@@ -94,6 +106,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         );
       }
     });
+    return true;
   }
 
   @override
@@ -276,6 +289,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
                 onVideoCall: () => _call(thread, video: true),
                 onEmoji: _chooseEmoji,
                 onGift: () {
+                  if (!_canSendMessage()) return;
                   FocusManager.instance.primaryFocus?.unfocus();
                   showModalBottomSheet<void>(
                     context: context,
@@ -451,16 +465,20 @@ class _ChatPageState extends ConsumerState<ChatPage>
   void _sendText(String text) => _send(ChatEntry(text.trim(), isMine: true));
 
   Future<void> _choosePhoto() async {
+    if (!_canSendMessage()) return;
     final photo = await AppMediaPicker.pickImage();
-    if (!mounted || photo == null) return;
-    _send(
-      ChatEntry(
-        photo,
-        isMine: true,
-        kind: ChatEntryKind.photo,
-        showDelivery: true,
-      ),
-    );
+    if (photo == null) return;
+    final sent =
+        mounted &&
+        _send(
+          ChatEntry(
+            photo,
+            isMine: true,
+            kind: ChatEntryKind.photo,
+            showDelivery: true,
+          ),
+        );
+    if (!sent) await File(photo).delete();
   }
 
   Future<void> _call(MessageThread thread, {required bool video}) async {
@@ -515,7 +533,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   }
 
   void _startRecording(LongPressStartDetails details) {
-    if (_starting != null) return;
+    if (_starting != null || !_canSendMessage()) return;
     _startY = details.globalPosition.dy;
     setState(() {
       _holding = true;
@@ -581,7 +599,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         await File(path).delete();
         return;
       }
-      _send(
+      final sent = _send(
         ChatEntry(
           path,
           isMine: true,
@@ -590,6 +608,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
           showDelivery: true,
         ),
       );
+      if (!sent) await File(path).delete();
     } catch (_) {
       if (mounted) AppToast.show('录音保存失败，请重试');
     } finally {

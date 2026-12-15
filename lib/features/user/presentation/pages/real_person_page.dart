@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
+
+import '../../../../core/permission/permission_handler.dart';
 import '../../../../shared/widgets/feedback/app_toast.dart';
+import '../../../../shared/widgets/images/app_image.dart';
 import '../providers/growth_provider.dart';
 
 class RealPersonPage extends ConsumerStatefulWidget {
@@ -10,31 +16,163 @@ class RealPersonPage extends ConsumerStatefulWidget {
   ConsumerState<RealPersonPage> createState() => _RealPersonState();
 }
 
-class _RealPersonState extends ConsumerState<RealPersonPage> {
-  bool busy = false;
-  Future<void> capture() async {
-    final repo = ref.read(growthRepositoryProvider);
-    setState(() => busy = true);
+class _RealPersonState extends ConsumerState<RealPersonPage>
+    with WidgetsBindingObserver {
+  CameraController? _camera;
+  Future<void>? _cameraDisposal;
+  bool _busy = false;
+  bool _permissionDenied = false;
+  bool _inBackground = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _inBackground = false;
+      if (_permissionDenied) setState(() => _permissionDenied = false);
+    } else if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        (state == AppLifecycleState.inactive &&
+            _camera?.value.isInitialized == true)) {
+      _inBackground = true;
+      _stopCamera();
+      setState(() {});
+    }
+  }
+
+  void _stopCamera() {
+    final camera = _camera;
+    _camera = null;
+    if (camera != null) {
+      _cameraDisposal = camera.dispose().catchError((Object error) {
+        debugPrint('Failed to release selfie camera: $error');
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopCamera();
+    super.dispose();
+  }
+
+  Future<void> _startCamera() async {
+    setState(() {
+      _busy = true;
+      _permissionDenied = false;
+    });
     try {
-      final photo = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
+      await _cameraDisposal;
+      final cameras = await availableCameras();
+      if (!mounted || _inBackground) return;
+      final front = cameras
+          .where((camera) => camera.lensDirection == CameraLensDirection.front)
+          .firstOrNull;
+      if (front == null) {
+        AppToast.show('未检测到前置相机');
+        return;
+      }
+      final camera = CameraController(
+        front,
+        ResolutionPreset.medium,
+        enableAudio: false,
       );
-      if (photo == null || !mounted) return;
-      // 仅记录本地待审状态，照片及敏感信息不冒充服务端核验。
-      await repo.submitRealPerson();
-      ref.invalidate(growthProvider);
-      AppToast.show('本地拍摄已完成，待接入核验服务');
-    } catch (e) {
-      AppToast.show('无法拍摄，请检查相机权限后重试');
+      _camera = camera;
+      await camera.initialize();
+    } on CameraException catch (error) {
+      _stopCamera();
+      if (!mounted || _inBackground) return;
+      _permissionDenied = const {
+        'CameraAccessDenied',
+        'CameraAccessDeniedWithoutPrompt',
+      }.contains(error.code);
+      AppToast.show(
+        _permissionDenied
+            ? '请在系统设置中开启相机权限'
+            : error.code == 'CameraAccessRestricted'
+            ? '此设备限制了相机访问'
+            : '无法开启前置相机，请重试',
+      );
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _capture(CameraController camera) async {
+    final repo = ref.read(growthRepositoryProvider);
+    setState(() => _busy = true);
+    try {
+      final photo = File((await camera.takePicture()).path);
+      bool? confirmed;
+      try {
+        if (mounted &&
+            _camera == camera &&
+            ref.read(growthRepositoryProvider) == repo) {
+          setState(_stopCamera);
+          confirmed = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('确认提交自拍'),
+              content: AppImage(
+                file: photo,
+                width: 230,
+                height: 280,
+                fit: BoxFit.contain,
+                borderRadius: BorderRadius.circular(12),
+                errorWidget: const Text('无法加载自拍，请重新拍照'),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('重新拍照'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('确认提审'),
+                ),
+              ],
+            ),
+          );
+        }
+      } finally {
+        try {
+          await FileImage(photo).evict();
+          await photo.delete();
+        } on FileSystemException {
+          if (mounted) AppToast.show('自拍临时文件清理失败，请重试');
+          confirmed = null;
+        }
+      }
+      if (!mounted || ref.read(growthRepositoryProvider) != repo) return;
+      if (confirmed != true) {
+        if (confirmed == false && !_inBackground) await _startCamera();
+        return;
+      }
+      await repo.submitRealPerson();
+      if (mounted) ref.invalidate(growthProvider);
+    } on CameraException {
+      if (mounted && !_inBackground) AppToast.show('自拍失败，请重试');
+    } catch (_) {
+      if (mounted) AppToast.show('保存审核状态失败，请重试');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final pending = ref.watch(growthProvider).value?.realPerson == true;
+    final growth = ref.watch(growthProvider);
+    final pending = growth.value?.realPerson == true;
+    final camera = _camera;
+    final previewing = !pending && camera != null && camera.value.isInitialized;
     return Scaffold(
       backgroundColor: const Color(0xFFF6F6F6),
       appBar: AppBar(
@@ -68,45 +206,81 @@ class _RealPersonState extends ConsumerState<RealPersonPage> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Container(
-                  height: 345,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF212121),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            '●',
-                            style: TextStyle(
-                              color: Color(0xFFFF5050),
-                              fontSize: 7,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: SizedBox(
+                    height: 345,
+                    child: previewing
+                        ? LayoutBuilder(
+                            builder: (context, constraints) => Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.cover,
+                                  child: SizedBox(
+                                    width:
+                                        constraints.maxHeight /
+                                        camera.value.aspectRatio,
+                                    height: constraints.maxHeight,
+                                    child: CameraPreview(camera),
+                                  ),
+                                ),
+                                const Center(
+                                  child: SizedBox(
+                                    width: 180,
+                                    height: 230,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.all(
+                                          Radius.elliptical(90, 115),
+                                        ),
+                                        border: Border.fromBorderSide(
+                                          BorderSide(
+                                            color: Colors.white70,
+                                            width: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Text(
+                                      '正对镜头，保持自然表情',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        shadows: [Shadow(blurRadius: 5)],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ColoredBox(
+                            color: const Color(0xFFEFEFEF),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  pending
+                                      ? Icons.no_photography_outlined
+                                      : Icons.camera_alt_outlined,
+                                  color: Colors.black54,
+                                  size: 36,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  pending ? '拍摄已结束' : '相机未开启',
+                                  style: const TextStyle(color: Colors.black54),
+                                ),
+                              ],
                             ),
                           ),
-                          SizedBox(width: 7),
-                          Text(
-                            '实时拍摄',
-                            style: TextStyle(color: Colors.white, fontSize: 11),
-                          ),
-                          Spacer(),
-                          Text(
-                            '请保持正脸',
-                            style: TextStyle(
-                              color: Color(0xFFC7C7C7),
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        '正对镜头，保持自然表情',
-                        style: TextStyle(color: Colors.white, fontSize: 12),
-                      ),
-                    ],
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -131,7 +305,7 @@ class _RealPersonState extends ConsumerState<RealPersonPage> {
                 ),
                 const SizedBox(height: 14),
                 const Text(
-                  '🔒 照片仅用于真人核验，通过后展示认证标识',
+                  '自拍完成后将记录本地待审核状态',
                   style: TextStyle(fontSize: 11, color: Colors.grey),
                 ),
               ],
@@ -152,13 +326,29 @@ class _RealPersonState extends ConsumerState<RealPersonPage> {
                       borderRadius: BorderRadius.circular(13),
                     ),
                   ),
-                  onPressed: busy || pending ? null : capture,
+                  onPressed: pending || _busy || growth.isLoading
+                      ? null
+                      : growth.hasError
+                      ? () => ref.invalidate(growthProvider)
+                      : previewing
+                      ? () => _capture(camera)
+                      : _permissionDenied
+                      ? PermissionHandler.instance.openSystemSettings
+                      : _startCamera,
                   child: Text(
                     pending
                         ? '待审核'
-                        : busy
-                        ? '拍摄中…'
-                        : '拍照认证',
+                        : growth.isLoading
+                        ? '加载中…'
+                        : growth.hasError
+                        ? '重新加载'
+                        : _busy
+                        ? (previewing ? '拍摄中…' : '处理中…')
+                        : previewing
+                        ? '拍照认证'
+                        : _permissionDenied
+                        ? '前往设置'
+                        : '开启相机',
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,

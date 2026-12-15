@@ -1,0 +1,42 @@
+2d27f4293cb361a6e4844a6ec195e0ba45479e6e188bddf6180b0cee9c43be4f  /Users/tabier/Downloads/友伴聊_1.0.2_4.ipa
+  "CFBundleDisplayName" => "友伴聊"
+  "CFBundleIdentifier" => "com.djhl2026.youbanliao"
+  "CFBundleShortVersionString" => "1.0.2"
+  "CFBundleVersion" => "4"
+  "MinimumOSVersion" => "15.6"
+  "NSMicrophoneUsageDescription" => "用于录制你在聊天中主动发送的语音消息。"
+App.framework
+Flutter.framework
+KeychainAccess.framework
+audioplayers_darwin.framework
+connectivity_plus.framework
+device_info_plus.framework
+flutter_udid.framework
+fluttertoast.framework
+image_picker_ios.framework
+in_app_purchase_storekit.framework
+package_info_plus.framework
+path_provider_foundation.framework
+record_ios.framework
+share_plus.framework
+shared_preferences_foundation.framework
+sqflite_darwin.framework
+video_player_avfoundation.framework
+webview_flutter_wkwebview.framework
+	@rpath/audioplayers_darwin.framework/audioplayers_darwin (compatibility version 1.0.0, current version 1.0.0)
+	@rpath/in_app_purchase_storekit.framework/in_app_purchase_storekit (compatibility version 1.0.0, current version 1.0.0)
+	@rpath/record_ios.framework/record_ios (compatibility version 1.0.0, current version 1.0.0)
+	/System/Library/Frameworks/StoreKit.framework/StoreKit (compatibility version 1.0.0, current version 1.0.0)
+CallPage
+LocalAppleTransactionVerifier
+LocalPurchaseFulfillmentRepository
+MessagesMockRepository
+dev.flutter.pigeon.in_app_purchase_storekit.InAppPurchase2API.finish
+dev.flutter.pigeon.in_app_purchase_storekit.InAppPurchase2API.products
+dev.flutter.pigeon.in_app_purchase_storekit.InAppPurchase2API.purchase
+youbanliao.coins.320
+youbanliao.coins.60
+youbanliao.coins.820
+youbanliao.vip.12months
+youbanliao.vip.1month
+youbanliao.vip.3months

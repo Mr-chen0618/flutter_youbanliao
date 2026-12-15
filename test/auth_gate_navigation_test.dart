@@ -21,7 +21,59 @@ Future<void> drain(WidgetTester tester) async {
   }
 }
 
+Future<AuthTestStore> loadAuthTestStore(WidgetTester tester) async {
+  final seeds = (await tester.runAsync(() async {
+    final result = <String, String>{};
+    await for (final file in Directory('assets/mock').list(recursive: true)) {
+      if (file is File && file.path.endsWith('.json')) {
+        result[file.path.substring(12, file.path.length - 5)] = await file
+            .readAsString();
+      }
+    }
+    return result;
+  }))!;
+  return AuthTestStore(seeds);
+}
+
 void main() {
+  testWidgets('review account restores missing demos into the messages list', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 932);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = await loadAuthTestStore(tester);
+    final auth = AuthMockRepository(store, delay: Duration.zero);
+    const phone = AuthMockRepository.reviewPhone;
+    await tester.runAsync(() async {
+      await auth.sendCode(phone);
+      final session = await auth.login(const PhoneLoginRequest(phone, '8888'));
+      // 模拟旧版本已登录但账号收件箱还没有演示会话。
+      await store.write('accounts/${session.accountId}/messages/inbox', {
+        'threads': [],
+      });
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          mockJsonStoreProvider.overrideWithValue(store),
+          authRepositoryProvider.overrideWithValue(auth),
+        ],
+        child: const Application(startPage: AuthGate()),
+      ),
+    );
+    await drain(tester);
+    await dismissAutomaticSignIn(tester);
+    await tester.tap(find.byKey(const ValueKey('main-tab-2')));
+    await drain(tester);
+    expect(find.text('海盐芝士'), findsOneWidget);
+    expect(find.text('小满同学'), findsOneWidget);
+    await tester.tap(find.text('小满同学'));
+    await drain(tester);
+    expect(find.text('【演示回复】你好，可以试试语音或视频通话。'), findsOneWidget);
+  });
+
   testWidgets(
     'AuthGate restores account scope, detail routes keep scope, signout destroys stack',
     (tester) async {
@@ -33,17 +85,7 @@ void main() {
         () => Directory.systemTemp.createTemp('gate_nav_'),
       ))!;
       addTearDown(() => directory.delete(recursive: true));
-      final seeds = (await tester.runAsync(() async {
-        final result = <String, String>{};
-        await for (final f in Directory('assets/mock').list(recursive: true)) {
-          if (f is File && f.path.endsWith('.json')) {
-            result[f.path.substring(12, f.path.length - 5)] = await f
-                .readAsString();
-          }
-        }
-        return result;
-      }))!;
-      final store = AuthTestStore(seeds);
+      final store = await loadAuthTestStore(tester);
       final auth = AuthMockRepository(store, delay: Duration.zero);
       final session = await tester.runAsync(() async {
         await auth.sendCode('14444000003');

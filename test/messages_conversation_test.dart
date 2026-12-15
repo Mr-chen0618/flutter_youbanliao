@@ -9,6 +9,24 @@ import 'mock_json_test_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('only a later peer message counts as a reply for calls', () {
+    const sent = ChatEntry('你好', isMine: true);
+    const received = ChatEntry('嗨');
+    const callReceipt = ChatEntry('来电', kind: ChatEntryKind.videoCall);
+    bool hasReply(List<ChatEntry> entries) => MessageThread(
+      id: 'test',
+      name: '对方',
+      avatar: '',
+      entries: entries,
+    ).hasPeerReply;
+
+    expect(hasReply([]), isFalse);
+    expect(hasReply([sent]), isFalse);
+    expect(hasReply([received, sent, callReceipt]), isFalse);
+    expect(hasReply([sent, const ChatEntry(' ')]), isFalse);
+    expect(hasReply([sent, received]), isTrue);
+  });
+
   Future<ProviderContainer> containerFor(MessagesState state) async {
     final store = await WidgetMockJsonStore.load();
     final container = ProviderContainer(
@@ -99,7 +117,7 @@ void main() {
       final container = await containerFor(const MessagesState([]));
       final notifier = container.read(messagesProvider.notifier);
       final id = notifier.openConversation('U020', '用户', 'avatar-a');
-      expect(notifier.greet('用户', 'avatar-a', peerId: 'U020'), id);
+      expect(notifier.greet('用户', 'avatar-a', peerId: 'U020')?.id, id);
       final thread = container.read(messagesProvider).threads.single;
       expect(thread.entries.single.content, '你好，很高兴认识你！');
       notifier.block(thread);
@@ -112,6 +130,26 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     },
   );
+
+  test('only one outgoing message is allowed until a peer replies', () async {
+    final container = await containerFor(const MessagesState([]));
+    final notifier = container.read(messagesProvider.notifier);
+    final id = notifier.openConversation('U020', '用户', 'avatar')!;
+    expect(notifier.send(id, const ChatEntry('第一条', isMine: true)), isTrue);
+    expect(notifier.isWaitingForReply(id), isTrue);
+    expect(notifier.greet('用户', 'avatar', peerId: 'U020')?.sent, isFalse);
+    expect(notifier.send(id, const ChatEntry('第二条', isMine: true)), isFalse);
+    expect(
+      notifier.send(id, const ChatEntry('未接来电', kind: ChatEntryKind.voiceCall)),
+      isTrue,
+    );
+    expect(notifier.isWaitingForReply(id), isTrue);
+    expect(notifier.send(id, const ChatEntry('对方回复')), isTrue);
+    expect(notifier.isWaitingForReply(id), isFalse);
+    expect(notifier.send(id, const ChatEntry('第二条', isMine: true)), isTrue);
+    expect(notifier.send(id, const ChatEntry('第三条', isMine: true)), isTrue);
+    await Future<void>.delayed(Duration.zero);
+  });
 
   test('voice and call durations persist with legacy text compatibility', () {
     const voice = ChatEntry(

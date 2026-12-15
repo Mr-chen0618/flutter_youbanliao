@@ -92,7 +92,7 @@ void main() {
       expect(find.text('找人聊聊'), findsNothing);
       await tester.tap(find.text('海盐芝士').hitTestable());
       await tester.pumpAndSettle();
-      expect(find.text('私信').hitTestable(), findsOneWidget);
+      expect(find.text('打招呼').hitTestable(), findsOneWidget);
     },
   );
 }

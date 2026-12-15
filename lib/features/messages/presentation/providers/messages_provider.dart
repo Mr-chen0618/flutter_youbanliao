@@ -83,18 +83,28 @@ class MessagesNotifier extends Notifier<MessagesState> {
     readNotices: Set.unmodifiable({...state.readNotices, notice}),
   );
 
-  void send(String id, ChatEntry entry) {
-    if (entry.content.trim().isEmpty) return;
+  bool isWaitingForReply(String id) =>
+      state.threads
+          .where((thread) => thread.id == id)
+          .firstOrNull
+          ?.isWaitingForReply ??
+      false;
+
+  bool send(String id, ChatEntry entry) {
+    if (entry.content.trim().isEmpty) return false;
     final index = state.threads.indexWhere((thread) => thread.id == id);
-    if (index < 0) return;
+    if (index < 0) return false;
+    final thread = state.threads[index];
+    if (entry.isMine && entry.countsAsMessage && thread.isWaitingForReply) {
+      return false;
+    }
     if (entry.idempotencyKey != null &&
         state.threads[index].entries.any(
           (e) => e.idempotencyKey == entry.idempotencyKey,
         )) {
-      return;
+      return false;
     }
-    final threads = [...state.threads];
-    final thread = threads.removeAt(index);
+    final threads = [...state.threads]..removeAt(index);
     threads.insert(
       0,
       thread.copyWith(
@@ -104,6 +114,7 @@ class MessagesNotifier extends Notifier<MessagesState> {
       ),
     );
     state = state.copyWith(threads: List.unmodifiable(threads));
+    return true;
   }
 
   /// 打开已存在的私信，或为真实对端创建一个空会话。
@@ -119,27 +130,21 @@ class MessagesNotifier extends Notifier<MessagesState> {
         )) {
       return null;
     }
-    final existing = state.threads
-        .where((thread) => thread.peerId == id || thread.id == id)
-        .firstOrNull;
-    if (existing != null) return existing.id;
+    final existing = _conversationWith(id, name, avatar);
     // 旧版打招呼会话仅通过昵称命名，精确匹配后迁移其对端 ID。
-    final legacy = state.threads
-        .where(
-          (thread) =>
-              thread.peerId == null &&
-              thread.name == name &&
-              thread.avatar == avatar,
-        )
-        .firstOrNull;
-    if (legacy != null) {
-      state = state.copyWith(
-        threads: [
-          for (final thread in state.threads)
-            if (thread.id == legacy.id) thread.copyWith(peerId: id) else thread,
-        ],
-      );
-      return legacy.id;
+    if (existing != null) {
+      if (existing.peerId == null && existing.id != id) {
+        state = state.copyWith(
+          threads: [
+            for (final thread in state.threads)
+              if (thread.id == existing.id)
+                thread.copyWith(peerId: id)
+              else
+                thread,
+          ],
+        );
+      }
+      return existing.id;
     }
     final thread = MessageThread(
       id: 'peer-$id',
@@ -153,17 +158,52 @@ class MessagesNotifier extends Notifier<MessagesState> {
     return thread.id;
   }
 
+  MessageThread? _conversationWith(String peerId, String name, String avatar) =>
+      state.threads
+          .where((thread) => thread.peerId == peerId || thread.id == peerId)
+          .firstOrNull ??
+      state.threads
+          .where(
+            (thread) =>
+                thread.peerId == null &&
+                thread.name == name &&
+                thread.avatar == avatar,
+          )
+          .firstOrNull;
+
+  bool hasPeerReply({
+    required String peerId,
+    required String name,
+    required String avatar,
+    String? threadId,
+  }) {
+    final peer = peerId.trim();
+    if (peer.isEmpty) return false;
+    final thread = threadId == null
+        ? _conversationWith(peer, name, avatar)
+        : state.threads
+              .where(
+                (item) =>
+                    item.id == threadId && (item.peerId ?? item.id) == peer,
+              )
+              .firstOrNull;
+    return thread?.hasPeerReply ?? false;
+  }
+
   bool isBlocked(String id) => state.blocked.values.any(
     (thread) => thread.peerId == id || thread.id == id,
   );
 
-  String? greet(String author, String avatar, {String? peerId}) {
+  ({String id, bool sent})? greet(
+    String author,
+    String avatar, {
+    String? peerId,
+  }) {
     const greeting = ChatEntry('你好，很高兴认识你！', isMine: true);
     if (peerId != null) {
       final id = openConversation(peerId, author, avatar);
       if (id == null) return null;
-      send(id, greeting);
-      return id;
+      return (id: id, sent: send(id, greeting));
     }
     final blocked = state.blocked.values
         .where((thread) => thread.name == author && thread.avatar == avatar)
@@ -186,10 +226,9 @@ class MessagesNotifier extends Notifier<MessagesState> {
           ...state.threads,
         ]),
       );
-    } else {
-      send(id, greeting);
+      return (id: id, sent: true);
     }
-    return id;
+    return (id: id, sent: send(id, greeting));
   }
 
   void block(MessageThread thread) => state = state.copyWith(

@@ -123,6 +123,42 @@ class AuthMockRepository implements AuthRepository, AuthRecoveryRepository {
     }
   }
 
+  Future<void> _seedReviewConversations(AccountMockJsonStore account) async {
+    final catalog = await store.seed('home/catalog', _decode);
+    final people = (catalog['companions'] as List).cast<Map<String, dynamic>>();
+    await account.update('messages/inbox', _decode, (json) {
+      final threads = (json['threads'] as List).cast<Map<String, dynamic>>();
+      final blocked = (json['blocked'] as Map? ?? {}).values;
+      return {
+        ...json,
+        'threads': [
+          for (final person in people)
+            if ((person['id'] == 'U002' || person['id'] == 'U003') &&
+                ![...threads, ...blocked].any(
+                  (thread) =>
+                      thread['peerId'] == person['id'] ||
+                      thread['id'] == 'peer-${person['id']}' ||
+                      thread['id'] == person['id'],
+                ))
+              {
+                'id': 'peer-${person['id']}',
+                'peerId': person['id'],
+                'name': person['name'],
+                'avatar': person['avatar'],
+                'unread': 0,
+                'time': '演示',
+                'entries': [
+                  {'content': '【演示】你好，很高兴认识你！', 'isMine': true},
+                  if (person['id'] == 'U003')
+                    {'content': '【演示回复】你好，可以试试语音或视频通话。'},
+                ],
+              },
+          ...threads,
+        ],
+      };
+    });
+  }
+
   Future<void> _ensureBusinessIds() async {
     late Map<String, dynamic> businessIds;
     await store.update('auth/accounts', _decode, (json) {
@@ -164,11 +200,12 @@ class AuthMockRepository implements AuthRepository, AuthRecoveryRepository {
     if ((registry['pendingDeletions'] as Map?)?.containsKey(id) == true) {
       return null;
     }
-    final data = await AccountMockJsonStore(
-      store,
-      id,
-    ).read('user/account', _decode);
+    final account = AccountMockJsonStore(store, id);
+    final data = await account.read('user/account', _decode);
     if (data['isDeleted'] == true || data['isSignedIn'] == false) return null;
+    if ((registry['accounts'] as Map)[reviewPhone] == id) {
+      await _seedReviewConversations(account);
+    }
     return AuthSession(id, profileCompleted: data['profileCompleted'] == true);
   }
 
@@ -273,6 +310,7 @@ class AuthMockRepository implements AuthRepository, AuthRecoveryRepository {
       'user/account',
       user.copyWith(isSignedIn: true, isDeleted: false).toJson(),
     );
+    if (request.phone == reviewPhone) await _seedReviewConversations(account);
     await store.write('auth/session', {'accountId': id});
     if (recoveryAccountId != null) {
       await store.update('auth/accounts', _decode, (json) {

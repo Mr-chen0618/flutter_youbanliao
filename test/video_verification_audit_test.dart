@@ -1,3 +1,5 @@
+import 'package:camera/camera.dart';
+import 'package:flutter_app_framework/features/user/presentation/pages/real_person_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -11,6 +13,30 @@ import 'package:flutter_app_framework/features/square/data/model/square_video_ca
 import 'package:flutter_app_framework/features/user/data/model/growth_state.dart';
 
 void main() {
+  testWidgets('pending selfie shows the stopped camera and disables capture', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          growthProvider.overrideWith(
+            (ref) async => const GrowthState(realPerson: true),
+          ),
+        ],
+        child: const MaterialApp(home: RealPersonPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CameraPreview), findsNothing);
+    expect(find.text('拍摄已结束'), findsOneWidget);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '待审核'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+
   for (final kind in ['empty', 'pending', 'real', 'identity', 'both']) {
     testWidgets('verification icons reflect $kind without duplicate state assets', (tester) async {
       final data = GrowthState(

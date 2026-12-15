@@ -400,26 +400,26 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                     Expanded(
                       flex: 115,
                       child: _contactButton(
-                        '私信',
+                        '打招呼',
                         'message',
                         outlined: true,
                         onPressed: () {
-                          final id = ref
+                          final greeting = ref
                               .read(messagesProvider.notifier)
-                              .openConversation(
-                                person.id,
+                              .greet(
                                 person.name,
                                 person.avatar,
+                                peerId: person.id,
                               );
-                          if (id == null) {
+                          if (greeting == null) {
                             AppToast.show('请先解除黑名单');
                             return;
                           }
-                          AppNavigator.pushNamed<void>(
-                            context,
-                            RouteNames.chat(id),
-                            arguments: id,
-                          );
+                          if (!greeting.sent) {
+                            AppToast.show(MessageThread.waitingForReplyMessage);
+                            return;
+                          }
+                          AppToast.show('招呼已发出，等待对方回复');
                         },
                       ),
                     ),

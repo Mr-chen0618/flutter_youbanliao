@@ -81,3 +81,7 @@ auth/accounts另支持可选suspendedAccounts，键为手机号，值为reason�
 ## 2026-12-02 首页 VIP 展示样本
 
 HomeActivityModel/HomeCompanionModel新增可选布尔isVip（缺失默认false），toJson及友伴copyWith保留。打包样本不变；HomeMockServer对预置目录按稳定ID哈希模3临时派生展示标记，活动8/24、友伴6/20；新发布内容不随机赋值。不发放或改写账号购买权益，本人仍以当前账号购买账本到期时间判断。模型静态分析通过，Widget执行因宿主flutter_tester缺失未验；详情及下一步见[开发记录](../ui-structure/profile-membership-coins-2026-11-17.md#2026-12-02-vip-标识与会员入口双态)。
+
+### 2026-12-15 提审账号的演示会话
+
+`AuthMockRepository` 在提审账号登录或恢复会话时，使用已有目录给该账号补齐两条本地演示会话。海盐芝士（U002）仅有本人招呼，小满同学（U003）有一条后续对方演示回复。按对端 ID 去重，保留已有会话及黑名单，普通账号不加载这两条记录。演示内容在消息中标明；没有远端消息或 RTC。验证与限制见 [提审排查记录](../testing/app-review-21-12-2026-12-15.md#2026-12-15-提审账号演示会话)。

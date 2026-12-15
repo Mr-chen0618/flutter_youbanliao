@@ -13,6 +13,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../app/navigation/app_navigator.dart';
 import '../../../../app/navigation/route_names.dart';
 import '../../../../shared/widgets/images/app_image.dart';
+import '../../../messages/data/model/message_thread.dart';
 import '../../../messages/presentation/providers/messages_provider.dart';
 import '../../data/activity_detail_repository.dart';
 import '../providers/activity_detail_provider.dart';
@@ -307,17 +308,21 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
                       Expanded(
                         flex: 184,
                         child: _button('聊一聊', const Color(0xFFFFCE45), () {
-                          final id = ref
+                          final greeting = ref
                               .read(messagesProvider.notifier)
                               .greet(
                                 publisher.name,
                                 publisher.avatar,
                                 peerId: publisher.id,
                               );
-                          if (id == null) {
+                          if (greeting == null) {
                             AppToast.show('请先解除黑名单');
                             return;
                           }
+                          if (!greeting.sent) {
+                            AppToast.show(MessageThread.waitingForReplyMessage);
+                          }
+                          final id = greeting.id;
                           AppNavigator.pushNamed<void>(
                             context,
                             RouteNames.chat(id),

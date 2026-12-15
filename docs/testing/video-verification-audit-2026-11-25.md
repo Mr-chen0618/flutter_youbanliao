@@ -47,3 +47,20 @@
 结论：本轮两项需求的上述代码/自动化范围通过；未发现须在本轮原需求内修复的失败项。原生视觉、视频解码/声音、后台生命周期、详情点击运行与真实服务/ASC仍未验证；无全量测试或构建。已完成独立自动化和审计清单，未完成为上线依赖及待用户设备检查，下一步按DEV25清单执行并据结果补充。
 
 后续更正：AUD25-06视频拉黑客户端过滤/播放器释放、AUD25-03充值协议入口占位的限定范围已实现并独立回归通过；会员协议及真实治理/运营等保留。详见[专项回归](recharge-video-blocking-2026-11-25.md)。
+
+## 2026-12-15 真人认证与实时拍摄源码复查
+
+- 范围为当前工作区的认证中心、真人认证页、增长状态仓库与 iOS 相机声明。依据 11-23 增长实现记录核对当前入口。
+- 已完成源码定位。 `real_person_page.dart` 的“实时拍摄”黑框只绘制提示文字。底部“拍照认证”才通过 `image_picker` 请求系统相机，优先前置。拍摄返回后，`growth_repository.dart` 的 `submitRealPerson` 只写本地待审标记。取消拍摄不写状态，待审时禁用再次拍照。
+- 实时预览、照片上传和真实审核结果回写仍未实现。本次按排查范围未修改业务代码。
+- 验证环境为当前工作区静态检查，使用 `rg` 及源码读取。证据为 `lib/features/user/presentation/pages/real_person_page.dart`、`lib/features/user/data/repository/growth_repository.dart` 和 `ios/Runner/Info.plist`。本次未运行自动化、模拟器或真机，按钮唤起与授权结果未验证。
+- 下一步若复现按钮无响应，先在 iPhone 上用未提交账号核对授权和系统相机返回。若需实现实时画面与审核闭环，分别接入页面内预览和审核服务。
+
+## 2026-12-15 真人认证页内自拍回归
+
+- 本轮实现覆盖前置自拍预览、一次拍照、本地待审核和停止拍摄界面，覆盖上文关于静态取景框的历史实现结论。页面及公共能力复用见[增长认证记录](../ui-structure/growth-2026-11-23.md#2026-12-15-真人认证页内自拍)。
+- Flutter 3.35／Dart 3.9.2 本机执行 `dart analyze lib/features/user/presentation/pages/real_person_page.dart test/video_verification_audit_test.dart`，无问题。定向执行 `flutter test --no-pub test/growth_repository_test.dart test/video_verification_audit_test.dart`，共 9 项通过。新增用例验证已待审账号显示停止画面、无相机预览、按钮禁用。
+- 真机相机授权、预览和照片返回未实拍验证。下次在 iPhone 用未提交账号执行开启相机、授权、自拍与待审切换，再重复拒绝权限及前后台流程。真实上传与审核未接入。
+- `flutter build ios --release --no-codesign --no-pub` 通过，产物为 `build/ios/iphoneos/Runner.app`；相机插件的 CocoaPods 锁定记录已更新。构建产物未签名，未安装至设备。
+
+- 2026-12-15 补充提交确认弹窗后，重新执行该页静态分析与上述定向测试，静态无问题，9 项通过。既有用例覆盖待审 UI 和认证状态，新弹窗及重拍交互需在 iPhone 执行实拍；本次未重跑 iOS 构建。下一步用未提交账号先选择重拍确认状态未变，再拍一次确认提审并重进页面检查待审状态。

@@ -197,7 +197,7 @@ class CallPage extends ConsumerStatefulWidget {
   final _CallSession _session;
   final BuildContext _ownerContext;
 
-  /// 私信、他人详情等入口通过对端 ID 显示同一通话流程。
+  /// 聊天与他人详情共用对端回复检查和通话流程。
   static Future<void> open(
     BuildContext context, {
     required String peerId,
@@ -236,6 +236,26 @@ class CallPage extends ConsumerStatefulWidget {
     final peer = container.read(userDetailProvider(peerId)).value;
     if (peer?.blockedByPeer == true) {
       AppToast.show('你已被对方拉黑，无法拨打');
+      return;
+    }
+    if (!messages.hasPeerReply(
+      peerId: peerId,
+      name: name,
+      avatar: avatar,
+      threadId: threadId,
+    )) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          content: const Text('需要对方回复你的消息才能拨打视频哦'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: const Text('我知道了'),
+            ),
+          ],
+        ),
+      );
       return;
     }
     final id = threadId ?? messages.openConversation(peerId, name, avatar);

@@ -1,4 +1,5 @@
 import '../../../../core/storage/mock_json_store.dart';
+import '../../../messages/data/model/message_thread.dart';
 import '../repository/activity_invite_repository.dart';
 import '../request-model/activity_invite_request_model.dart';
 
@@ -48,10 +49,13 @@ class ActivityInviteMockRepository implements ActivityInviteRepository {
                           .where((c) => c['name'] == person['name'])
                           .length ==
                       1),
-        ))
+        )) {
           throw StateError('请先解除黑名单');
+        }
         var index = threads.indexWhere(
-          (p) => p['peerId'] == request.companionId,
+          (p) =>
+              p['peerId'] == request.companionId ||
+              p['id'] == request.companionId,
         );
         if (index < 0) {
           final legacy = threads
@@ -69,7 +73,10 @@ class ActivityInviteMockRepository implements ActivityInviteRepository {
               }
             : threads.removeAt(index);
         final entries = List<dynamic>.from(thread['entries'] as List? ?? []);
-        if (!entries.any((e) => e['idempotencyKey'] == key))
+        if (!entries.any((e) => e['idempotencyKey'] == key)) {
+          if (MessageThread.fromJson(thread).isWaitingForReply) {
+            throw StateError(MessageThread.waitingForReplyMessage);
+          }
           entries.add({
             'content': draft.title,
             'isMine': true,
@@ -88,6 +95,7 @@ class ActivityInviteMockRepository implements ActivityInviteRepository {
               'meetingPoint': draft.location,
             },
           });
+        }
         threads.insert(0, {
           ...thread,
           'peerId': request.companionId,

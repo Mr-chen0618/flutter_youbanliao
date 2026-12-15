@@ -42,6 +42,14 @@ Future<void> openHome(
 }
 
 void main() {
+  void addReply(BuildContext context) {
+    final messages = ProviderScope.containerOf(
+      context,
+    ).read(messagesProvider.notifier);
+    final threadId = messages.greet('海盐芝士', '', peerId: 'U002')!.id;
+    messages.send(threadId, const ChatEntry('你好！'));
+  }
+
   for (final outcome in ['disabled', 'enabled', 'error', 'unmounted']) {
     testWidgets('first call waits for teen setting: $outcome', (tester) async {
       final teen = _DeferredTeenMode();
@@ -54,6 +62,7 @@ void main() {
       await tester.pumpAndSettle();
       final context = tester.element(find.byType(HomePage));
       final container = ProviderScope.containerOf(context);
+      addReply(context);
       teen.pending = Completer<bool>();
       container.invalidate(teenModeProvider);
       unawaited(
@@ -148,6 +157,46 @@ void main() {
     expect(thread.peerId, 'U002');
     expect(thread.name, '海盐芝士');
     expect(thread.entries.last.content, '你好，很高兴认识你！');
+    for (final label in ['语音通话', '视频通话']) {
+      await tester.tap(find.byTooltip(label).hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('需要对方回复你的消息才能拨打视频哦'), findsOneWidget);
+      expect(find.byType(CallPage), findsNothing);
+      await tester.tap(find.text('我知道了'));
+      await tester.pumpAndSettle();
+    }
+    expect(
+      container
+          .read(messagesProvider)
+          .threads
+          .singleWhere((item) => item.id == chat.threadId)
+          .entries,
+      thread.entries,
+    );
+    final input = find.byType(TextField).last;
+    await tester.enterText(input, '第二条消息');
+    await tester.pump();
+    await tester.tap(find.text('发送'));
+    await tester.pumpAndSettle();
+    expect(find.text('需要对方回复后才能发送下一条消息'), findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text, '第二条消息');
+    expect(
+      container.read(messagesProvider).threads.first.entries,
+      thread.entries,
+    );
+
+    container
+        .read(messagesProvider.notifier)
+        .send(chat.threadId, const ChatEntry('对方回复'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('发送'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(messagesProvider).threads.first.entries.last.content,
+      '第二条消息',
+    );
+    expect(tester.widget<TextField>(input).controller?.text, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('活动').hitTestable());
@@ -196,7 +245,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('profile messaging and block use the same stable peer ID', (
+  testWidgets('profile greeting and block use the same stable peer ID', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -209,16 +258,26 @@ void main() {
     await tester.pumpAndSettle();
     final profile = find.byType(UserDetailPage);
     final container = ProviderScope.containerOf(tester.element(profile));
-    await tester.tap(find.text('私信').hitTestable());
+    await tester.tap(find.text('视频通话').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.byType(ChatPage), findsOneWidget);
+    expect(find.text('需要对方回复你的消息才能拨打视频哦'), findsOneWidget);
+    expect(find.byType(CallPage), findsNothing);
+    expect(
+      container.read(messagesProvider).threads.where((t) => t.peerId == 'U002'),
+      isEmpty,
+    );
+    await tester.tap(find.text('我知道了'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('打招呼').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('招呼已发出，等待对方回复'), findsOneWidget);
+    expect(find.byType(ChatPage), findsNothing);
     final messages = container.read(messagesProvider);
     final thread = messages.threads.singleWhere(
       (item) => item.peerId == 'U002',
     );
-    expect(thread.entries, isEmpty);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    expect(thread.entries.single.content, '你好，很高兴认识你！');
+    expect(thread.entries.single.isMine, isTrue);
     await tester.tap(find.byTooltip('更多').hitTestable().first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('加入黑名单').hitTestable());
@@ -226,19 +285,20 @@ void main() {
     await tester.tap(find.text('确定拉黑').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('你已将对方拉黑，无法查看主页'), findsOneWidget);
-    expect(find.text('私信').hitTestable(), findsNothing);
+    expect(find.text('打招呼').hitTestable(), findsNothing);
     expect(container.read(messagesProvider).blocked[thread.id]?.peerId, 'U002');
     await tester.tap(find.byTooltip('更多').hitTestable().first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('移除黑名单').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('私信').hitTestable(), findsOneWidget);
+    expect(find.text('打招呼').hitTestable(), findsOneWidget);
     expect(
       container.read(messagesProvider).blocked,
       isNot(contains(thread.id)),
     );
     await tester.tap(find.byTooltip('返回').hitTestable().first);
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets(
@@ -255,6 +315,7 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(UserDetailPage)),
       );
+      addReply(tester.element(find.byType(UserDetailPage)));
       await tester.tap(find.text('视频通话').hitTestable());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -296,6 +357,7 @@ void main() {
       await tester.pumpAndSettle();
       final context = tester.element(find.byType(UserDetailPage));
       final container = ProviderScope.containerOf(context);
+      addReply(context);
       CallPage.open(context, peerId: 'U002', name: '海盐芝士', avatar: '');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -360,6 +422,7 @@ void main() {
       await openHome(tester, HomeMockScenarioEnum.success, ringback: ring);
       await tester.pumpAndSettle();
       final context = tester.element(find.byType(MainTabShell));
+      addReply(context);
       CallPage.open(context, peerId: 'U002', name: '海盐芝士', avatar: '');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));

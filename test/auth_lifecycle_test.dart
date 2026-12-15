@@ -1,3 +1,4 @@
+import 'package:flutter_app_framework/features/messages/data/model/messages_state.dart';
 import 'dart:io';
 import 'package:flutter_app_framework/features/auth/data/model/auth_login_restriction.dart';
 import 'package:flutter_app_framework/features/user/presentation/bloc/user_bloc.dart';
@@ -37,6 +38,33 @@ void main() {
   tearDown(() async {
     await directory.delete(recursive: true);
   });
+
+  test(
+    'review account has one waiting chat and one replied demo chat',
+    () async {
+      final repository = auth();
+      const phone = AuthMockRepository.reviewPhone;
+      await repository.sendCode(phone);
+      final review = await repository.login(
+        const PhoneLoginRequest(phone, '8888'),
+      );
+      final account = AccountMockJsonStore(store(), review.accountId);
+      Future<MessagesState> inbox(AccountMockJsonStore data) => data.read(
+        'messages/inbox',
+        (json) => MessagesState.fromJson(object(json)),
+      );
+      final messages = await inbox(account);
+      expect(messages.threads.map((t) => t.peerId), ['U002', 'U003']);
+      expect(messages.threads.first.isWaitingForReply, isTrue);
+      expect(messages.threads.last.hasPeerReply, isTrue);
+      await auth().restore();
+      expect((await inbox(account)).threads, hasLength(2));
+      expect(
+        (await inbox(AccountMockJsonStore(store(), 'other'))).threads,
+        isEmpty,
+      );
+    },
+  );
 
   test(
     'registered gender cannot be changed through a direct business event',

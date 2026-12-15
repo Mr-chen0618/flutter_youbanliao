@@ -29,6 +29,26 @@ class MessageThread {
   final String? historyLabel;
   final String? initialPreview;
 
+  static const waitingForReplyMessage = '需要对方回复后才能发送下一条消息';
+
+  bool get isWaitingForReply =>
+      entries.any((entry) => entry.isMine && entry.countsAsMessage) &&
+      !hasPeerReply;
+
+  /// 话单不属于双方发送的消息，早于本人消息的来信也不算回复。
+  bool get hasPeerReply {
+    var hasOutgoingMessage = false;
+    for (final entry in entries) {
+      if (!entry.countsAsMessage) continue;
+      if (entry.isMine) {
+        hasOutgoingMessage = true;
+      } else if (hasOutgoingMessage) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// 每条主动发送的消息或礼物只计一次；系统话单不参与热聊。
   int get heat => entries
       .where(

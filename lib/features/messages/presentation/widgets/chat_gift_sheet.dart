@@ -8,6 +8,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../purchases/presentation/providers/apple_purchase_provider.dart';
 import '../../../user/presentation/pages/profile_shop_page.dart';
 import '../../data/model/chat_gift.dart';
+import '../../data/model/message_thread.dart';
 import '../../data/model/chat_entry.dart';
 import '../providers/messages_provider.dart';
 
@@ -219,6 +220,13 @@ class _ChatGiftSheetState extends ConsumerState<ChatGiftSheet> {
   }
 
   Future<void> _send(ChatGift gift) async {
+    if (_sending) return;
+    if (ref
+        .read(messagesProvider.notifier)
+        .isWaitingForReply(widget.threadId)) {
+      AppToast.show(MessageThread.waitingForReplyMessage);
+      return;
+    }
     final accountId = ref.read(authSessionProvider).value?.accountId;
     if (accountId == null) {
       AppToast.show('请先登录');
