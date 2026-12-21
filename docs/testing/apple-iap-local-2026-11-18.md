@@ -41,3 +41,50 @@
 范围：月度 productId 改为 `youbanliao.vip.1month`，涉及 AppleProduct、apple_purchase_test.dart、NativePurchases.storekit 和 RunnerTests.swift；按用户提供的拼写修正，保留其他商品。
 
 macOS 本地执行 `flutter test --no-pub test/apple_purchase_test.dart`：17/17 通过，包含六个精确商品 ID 查询和页面购买流程；验证器及商品为测试替身，不是 Apple 真实商品证据。首次受 SDK 缓存写入权限限制，授权重试后退出码 0。`git diff --check` 通过。已完成映射和定向测试；未执行 Swift 原生测试、iOS 构建、签名安装或真实沙盒查询/购买。下一步重新打包，在设备核对后台对应 ID 与类型及沙盒支付。
+
+## 2026-12-21 审核反馈「立即开通」置灰排查
+
+- 范围为审核反馈的会员中心。当前源码 `409cd42` 默认选中 12 个月。若 `ApplePurchaseController.canBuy` 返回 false，`profile_shop_page.dart` 将 `FilledButton.onPressed` 设为 null，按钮置灰且无法发起购买。加载、忙碌、StoreKit 不可用、业务会话无账号、补单失败或有未完成交易、选中商品缺失均可触发。当前 iOS 使用已配置的本机发放实现。
+- 已完成源码定位与现有定向验证。Apple 商品查询只接收目录匹配的 StoreKit 2 消耗型商品。默认档 ID 为 `youbanliao.vip.12months`，若 Apple 未返回或商品类型不符，页面仍显示本地参考价，选中该档时不能购买。证据见 `profile_shop_page.dart:49/204/224/586`、`apple_purchase_controller.dart:105/158`、`apple_purchase_gateway.dart:44` 与 `test/apple_purchase_test.dart:162`。
+- macOS 本机执行 `flutter test --no-pub test/apple_purchase_test.dart --reporter expanded`，17/17 通过，覆盖缺失商品、类型不符、商店不可用、查询失败后刷新及支付状态等替身场景。初次运行受 Flutter SDK 缓存写入限制，授权后成功。本次仅排查，未改业务代码。
+- 未验证此次拒审的实际构建、App Store Connect 配置、真实沙盒查询与购买面板。当前工程 Bundle ID 为 `com.djhl.youbanliao`，12-08 盘点的历史 IPA 为 `com.djhl2026.youbanliao`，当前审核用包的身份尚未确认。下一步先按审核构建号核对包内 Bundle ID、对应 App 的三个 VIP Product ID、消耗型类型、资料及付费协议，再用匹配构建在 iPhone 沙盒验证三个档位与系统购买面板。若仍灰，采集 StoreKit 返回的商品 ID/类型、`notFoundIDs`、错误码及禁用条件，以区分查询失败与交易状态拦截。参考 [Apple TN3186](https://developer.apple.com/documentation/technotes/tn3186-troubleshooting-in-app-purchases-availability-in-the-sandbox)。
+
+### 2026-12-21 补查沙盒可支付版本后的 Git 差异
+
+- 按用户反馈，较早的构建曾实际完成沙盒支付，具体构建号、安装来源和档位暂未确认。从首次接入内购的 `704eb57` 对比至 `409cd42`，用 `git log -p`、`git show`、`git diff` 和 `git blame` 复核。商品查询、`canBuy`、交易恢复、StoreKit 网关、原生验单桥接及 Dart 内购依赖的声明版本未变。会员默认仍是 12 个月，3/12 个月商品 ID 沿用初版。
+- `3166d67` 是内购目录及 iOS 签名的主要差异。将 1 个月 ID 从 `youbanliao.vip.1months` 改为 `youbanliao.vip.1month`，同步 RunnerTests 的本地 StoreKit 配置。该差异直接影响 1 个月档，缺单个商品不会屏蔽已返回的其他档。同提交将 Release/Profile 开发团队从 `378W9TQH54` 改成 `YM827A3V29`，并为 Debug/Release 显式配置自动签名与 Apple Development。工程 Bundle ID 未随该提交改变。另增本地账本每账号初始金币设置及充值协议/反馈入口。12-02 的 `9ce78b1` 增加 VIP 标记、双态入口及权益展示，购买按钮条件未变。
+- 当前工程一直使用 `com.djhl.youbanliao`，已留证的历史 IPA 1.0.2 (4) 使用 `com.djhl2026.youbanliao`，并已含新版月度 ID。两者的差异在当前 Git 历史中没有对应的 Bundle ID 修改提交，具体打包来源以及是否为用户测通的旧包均未知。历史包证据见 [IPA 摘录](app-review-2519-2026-12-08/ipa-1.0.2-4-evidence.txt)。
+- 已完成版本差异定位，未修改业务代码，未重复运行同一源码版本的 17 项测试，未执行旧包或审核包真机复现。下一步取得测通的版本与被拒的构建号或归档，对照包内 Bundle ID、签名团队和内购目录。如果仅 1 个月不可买，先对照单复数 ID。如果默认 12 个月也置灰，先对照签名身份及同一 App 下该商品的真实返回。
+
+### 2026-12-21 补充审核内购环境
+
+- 用户确认 11 月 25 日用 Sandbox Apple Account 完成过支付，具体构建、档位和安装来源仍待核对。Apple 官方说明 App Review 在沙盒环境评估内购，不产生真实扣款，内购无需事前审核通过。TestFlight 也使用沙盒，普通 Apple 账号可用于 TestFlight 测试，自建沙盒账号可用于访问额外测试控制。App 内业务账号用于进入页面和绑定权益。参考 [App Review 内购配置](https://developer.apple.com/help/app-review/before-submitting-for-review/configure-in-app-purchases/) 和 [StoreKit 沙盒测试](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox)。
+- 已确认 `apple_purchase_controller.dart:158` 不按 Apple 账号或交易环境类型限制按钮。系统确认面板依赖 StoreKit 返回当前档商品并允许发起购买。可在 UI 对商品暂缺提供重查和明确提示，真实付款仍由 StoreKit 发起。此轮仅核对官方资料及既有源码，未改业务行为，未执行测试、打包或真机购买。下一步用与被拒构建对应的 TestFlight 包验证默认 12 个月档的 StoreKit 返回及系统面板。
+
+### 2026-12-21 审核内购环境与 11-25 沙盒结果补充
+
+- 用户确认 11-25 使用 Sandbox Apple Account 完成支付，构建号、安装来源和购买档位尚未确认。将此记为用户提供的历史实测结果，范围限当时测试的构建与商品。
+- [Apple 审核内购说明](https://developer.apple.com/help/app-review/before-submitting-for-review/configure-in-app-purchases/)明确 App Review 在沙盒中使用真实商品数据验证内购，开发者用于自测的 Sandbox Apple Account 与 App 内审核演示账号用途不同。当前 `canBuy` 读取的是本 App 的业务登录账号，没有按 Apple 账号类型限制。StoreKit 需要先返回选中档位对应的商品，才能发起该商品的购买并请求系统面板。
+- 已完成官方说明及当前购买条件核对，未修改业务代码，未执行设备测试。下一步在与本次提审相同的 TestFlight 构建上，用普通 Apple Account 保持媒体与购买项目登录，使用 App 内审核账号，分别记录三个档位显示的价格及能否唤起系统面板。根据 [Apple 沙盒测试文档](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox)，TestFlight 交易始终走沙盒，单独的 Sandbox Apple Account 用于访问沙盒测试控制项。若显示参考价，先确认 StoreKit 商品查询结果。
+
+### 2026-12-21 会员按钮重查回归
+
+- 已完成会员商品无法加载时的可点击重查及分原因提示，详见 [页面实现](../ui-structure/profile-membership-coins-2026-11-17.md#2026-12-21-会员按钮重查商品)。测试 `test/apple_purchase_test.dart` 新增真实页面入口下的重查恢复和仍缺失两个 Widget 用例，以及重查中业务账号变化的控制器用例。测试替身确认查询期间防重复点击，恢复后购买原套餐，缺失时提示且按钮可再次点击。
+- macOS 本机执行 `flutter test --no-pub test/apple_purchase_test.dart test/local_purchase_fulfillment_test.dart --reporter expanded`，33/33 通过。对控制器、购买页、测试执行 `dart analyze` 无问题，`dart format --output=none --set-exit-if-changed` 与 `git diff --check` 通过。首轮控制器返回值编译失败，修正后重跑两份测试通过。
+- 未执行打包、签名或 iPhone/TestFlight 真实 StoreKit 验证。下一步使用与提审匹配的 TestFlight 构建验证商品暂不可用时的提示与恢复后系统购买面板。StoreKit 商品配置和实际送审包的核对继续沿用前文。
+
+- 用户补充 11-25 测通的包为 Ad Hoc 导出。源码核对确认当前提交的 `Runner.xcscheme` 的 ArchiveAction 使用 Release，购买页、内购控制器、iOS 支付装配与 Swift 桥未发现按 Debug/Release 切换支付的分支。Ad Hoc 与 App Store Connect 是可从归档选择的分发方式。旧 Ad Hoc 与当前审核是否使用同一归档、同一档位和相同 StoreKit 查询结果仍未验证。本次未改业务代码或执行设备测试。若需对照，从审核对应的归档重新导出 Ad Hoc，在真机用审核业务账号和沙盒测试默认 12 个月档，记录参考价、商品返回及面板结果。
+
+### 2026-12-21 选中套餐自动补查回归
+
+- 范围为只缺选中 VIP 套餐时的自动补查与人工重试。修改购买控制器、会员中心和 `test/apple_purchase_test.dart`。回归验证启动查询仍在进行时，页面等待查询结果后自动补查缺失的 12 个月档。自动找到商品仅恢复可购买状态，点击后才发起购买。持续缺失时有明确提示，按钮可再次点击开启一轮查询。
+- macOS 本机执行 `flutter test --no-pub test/apple_purchase_test.dart test/local_purchase_fulfillment_test.dart --reporter expanded`，34/34 通过。首次运行的启动并发 Widget 用例等待在 Flutter 测试时钟内挂起，修正测试调度后完整重跑通过。定向静态分析、格式检查及 `git diff --check` 通过。
+- 未打包或执行 iPhone 沙盒。下一步在匹配提审的真机构建中检查缺失档位是否自动补查、达到上限后是否可继续点击，以及商品恢复后能否唤起系统购买面板。
+
+### 2026-12-21 Ad Hoc 真机安装排查
+
+- 用户提供 Xcode 26.1.1 安装报错 `com.apple.dt.deviceprep -10`，前序错误为开发者磁盘映像挂载 `0xe8000108`。在 macOS 26.6 上核对该 Ad Hoc IPA，包体 Bundle ID 为 `com.djhl2026.youbanliao`，版本 1.0.2 (5)。嵌入描述文件未过期，仅含一个登记设备，与当前通过 USB 连接的测试 iPhone 一致。手机启用了开发者模式，CoreDevice 报告磁盘映像服务可用。
+- 初次 `xcrun devicectl list devices` 等待 CoreDeviceService 初始化超时，随后设备查询成功。将原 IPA 的 `Payload/Runner.app` 解包到临时目录，通过 `xcrun devicectl device install app` 重试，同一包返回 `App installed`。已完成真机安装，未重新打包或修改业务代码。首次磁盘映像挂载失败的具体原因未确认。
+- 未打开 App 或发起沙盒交易。下一步在该 iPhone 打开会员中心，按默认 12 个月档执行商品查询与购买面板检查，以继续前述拒审问题验证。
+
+- 用户随后反馈，真机上的 Ad Hoc 1.0.2 (5) 已成功弹出 Apple 购买面板，未复现审核所述置灰。该结果由用户提供，所选档位、首次进入是否刷新、是否完成付款和本地发放尚未确认。用 Python `zipfile` 读取原 IPA 的 `App.framework/App`，对 UTF-8/UTF-16LE 检索找到 12 个月商品 ID 和旧版「部分商品暂不可购买，请稍后刷新」，未找到本轮新增的两条重查提示。该静态结果只能用于参考比对，未还原包的提交或完整行为。实际审核构建及审核时状态仍待核实。

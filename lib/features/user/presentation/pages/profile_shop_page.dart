@@ -106,6 +106,12 @@ class _ProfileShopPage extends ConsumerStatefulWidget {
 class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
     with WidgetsBindingObserver {
   late int _selected = widget.shop.defaultIndex;
+  bool _refreshingStore = false;
+
+  AppleProduct? _selectedProductOnCurrentRoute() =>
+      mounted && ModalRoute.of(context)?.isCurrent != false
+      ? widget.shop.options[_selected].product
+      : null;
 
   @override
   void initState() {
@@ -114,14 +120,38 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshStore());
   }
 
-  void _refreshStore() {
-    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+  Future<void> _refreshStore({bool onlyIfMissing = false}) async {
+    if (_refreshingStore || _selectedProductOnCurrentRoute() == null) return;
     final controller = ref.read(applePurchaseControllerProvider);
-    if (controller.state.busy || controller.state.loading) return;
-    unawaited(() async {
+    if (controller.state.busy) return;
+    _refreshingStore = true;
+    try {
+      if (controller.state.loading) {
+        if (!widget.shop.isMembership) return;
+        await controller.watch().firstWhere(
+          (state) => !state.loading,
+          orElse: () => controller.state,
+        );
+        onlyIfMissing = true;
+      }
+      final product = _selectedProductOnCurrentRoute();
+      if (product == null || controller.state.busy) return;
+      if (onlyIfMissing &&
+          controller.state.available &&
+          controller.state.products.containsKey(product.productId)) {
+        return;
+      }
       if (controller.state.recoveryFailed) await controller.retryUnfinished();
-      if (mounted) await controller.reloadProducts();
-    }());
+      if (_selectedProductOnCurrentRoute() != null && !controller.state.busy) {
+        await controller.reloadProducts(
+          selectedProduct: widget.shop.isMembership
+              ? _selectedProductOnCurrentRoute
+              : null,
+        );
+      }
+    } finally {
+      _refreshingStore = false;
+    }
   }
 
   @override
@@ -144,8 +174,12 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
     final accountId = ref.watch(authSessionProvider).value?.accountId;
     final entitlements = purchase.entitlements[accountId];
     final product = shop.options[_selected].product;
+    final productMessage =
+        purchase.messageProduct == null || purchase.messageProduct == product
+        ? purchase.message
+        : null;
     final status =
-        purchase.message ??
+        productMessage ??
         (controller.supported
             ? controller.fulfillment.isConfigured
                   ? null
@@ -212,7 +246,15 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
                             selected: index == _selected,
                             onTap: purchase.busy
                                 ? null
-                                : () => setState(() => _selected = index),
+                                : () {
+                                    if (_selected == index) return;
+                                    setState(() => _selected = index);
+                                    if (shop.isMembership) {
+                                      unawaited(
+                                        _refreshStore(onlyIfMissing: true),
+                                      );
+                                    }
+                                  },
                           ),
                         ],
                         if (shop.isMembership) const _MemberBenefits(),
@@ -221,7 +263,19 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
                   ),
                   _ShopFooter(
                     shop: shop,
-                    onBuy: controller.canBuy(product)
+                    onBuy: shop.isMembership
+                        ? controller.canRequestPurchase
+                              ? () => controller.requestPurchase(
+                                  product,
+                                  isSelectionCurrent: () =>
+                                      mounted &&
+                                      ModalRoute.of(context)?.isCurrent !=
+                                          false &&
+                                      shop.options[_selected].product ==
+                                          product,
+                                )
+                              : null
+                        : controller.canBuy(product)
                         ? () => controller.buy(product)
                         : null,
                     busy: purchase.busy || purchase.loading,
@@ -231,6 +285,8 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
                             purchase.loading ||
                             !controller.supported
                         ? null
+                        : shop.isMembership
+                        ? _refreshStore
                         : controller.reloadProducts,
                     onRetry:
                         (purchase.unfinishedCount > 0 ||

@@ -14,6 +14,7 @@ class ApplePurchaseState {
     this.busy = false,
     this.available = false,
     this.message,
+    this.messageProduct,
     this.unfinishedCount = 0,
     this.recoveryFailed = false,
   });
@@ -23,6 +24,7 @@ class ApplePurchaseState {
   final bool busy;
   final bool available;
   final String? message;
+  final AppleProduct? messageProduct;
   final int unfinishedCount;
   final bool recoveryFailed;
 }
@@ -57,6 +59,7 @@ class ApplePurchaseController {
   bool _started = false;
   bool _recoveryFailed = false;
   String? _message;
+  AppleProduct? _messageProduct;
 
   ApplePurchaseState get state => ApplePurchaseState(
     products: Map.unmodifiable(_products),
@@ -65,6 +68,7 @@ class ApplePurchaseController {
     busy: _busy,
     available: _available,
     message: _message,
+    messageProduct: _messageProduct,
     unfinishedCount: _unfinished.length,
     recoveryFailed: _recoveryFailed,
   );
@@ -73,9 +77,10 @@ class ApplePurchaseController {
     sink.addSync(state);
     sink.onCancel = subscription.cancel;
   });
-  void _emit([String? message]) {
+  void _emit([String? message, AppleProduct? messageProduct]) {
     if (_disposed) return;
     _message = message;
+    _messageProduct = messageProduct;
     _changes.add(state);
   }
 
@@ -102,24 +107,34 @@ class ApplePurchaseController {
     }
   }
 
-  Future<void> reloadProducts() async {
-    if (!supported || _loading || _disposed) return;
+  Future<void> reloadProducts({
+    AppleProduct? Function()? selectedProduct,
+  }) async {
+    await _reloadProducts(selectedProduct: selectedProduct);
+  }
+
+  Future<bool> _reloadProducts({
+    AppleProduct? Function()? selectedProduct,
+  }) async {
+    if (!supported || _loading || _disposed) return false;
     _loading = true;
-    _emit();
+    _emit(selectedProduct == null ? null : '正在重新查询所选套餐…');
     try {
       _available = await gateway.isAvailable().timeout(
         const Duration(seconds: 12),
       );
       if (!_available) {
         _emit('当前无法使用苹果支付');
-        return;
+        return false;
       }
-      for (var attempt = 0; attempt < 3; attempt++) {
-        if (_disposed) return;
+      for (var attempt = 1; ; attempt++) {
+        if (_disposed) return false;
         try {
           final response = await gateway
               .query(AppleProduct.values.map((p) => p.productId).toSet())
               .timeout(const Duration(seconds: 12));
+          if (_disposed) return false;
+          final requestedProduct = selectedProduct?.call();
           final products = <String, ProductDetails>{
             for (final product in response.productDetails)
               if (AppleProduct.find(product.id) != null &&
@@ -127,48 +142,112 @@ class ApplePurchaseController {
                 product.id: product,
           };
           if (products.isEmpty &&
-              (response.error != null || response.productDetails.isEmpty)) {
+              (response.error != null ||
+                  (requestedProduct == null &&
+                      response.productDetails.isEmpty))) {
             throw StateError('苹果商品尚未返回');
           }
           // 仅在查询返回有效结果后替换；短暂网络失败不丢弃本次启动中已获取的商品。
           _products
             ..clear()
             ..addAll(products);
+          if (requestedProduct != null &&
+              !products.containsKey(requestedProduct.productId)) {
+            if (response.productDetails.any(
+              (product) => product.id == requestedProduct.productId,
+            )) {
+              _emit('所选套餐的 App Store 商品类型不匹配，暂不可购买', requestedProduct);
+            } else {
+              if (attempt < 3) {
+                _emit('正在重新查询所选套餐…');
+                await _retryDelay(Duration(milliseconds: 500 * attempt));
+                continue;
+              }
+              _emit(
+                response.error != null
+                    ? 'App Store 查询所选套餐失败，请稍后重试'
+                    : 'App Store 未返回所选套餐，暂不可购买。请切换套餐或稍后重试',
+                requestedProduct,
+              );
+            }
+            return false;
+          }
           _emit(
             products.length < AppleProduct.values.length
                 ? '部分商品暂不可购买，请稍后刷新'
                 : null,
           );
-          return;
+          return true;
         } catch (_) {
-          if (attempt == 2) rethrow;
+          if (attempt == 3) rethrow;
           _emit('正在连接苹果商店…');
-          await _retryDelay(Duration(milliseconds: 500 * (attempt + 1)));
+          await _retryDelay(Duration(milliseconds: 500 * attempt));
         }
       }
     } catch (_) {
       _available = _products.isNotEmpty;
-      _emit(_products.isEmpty ? '暂时无法连接苹果商店，请稍后重试' : '商品刷新未完成，可稍后重试');
+      _emit(
+        selectedProduct != null
+            ? '无法从 App Store 查询所选套餐，请检查网络后重试'
+            : _products.isEmpty
+            ? '暂时无法连接苹果商店，请稍后重试'
+            : '商品刷新未完成，可稍后重试',
+        selectedProduct?.call(),
+      );
+      return false;
     } finally {
       _loading = false;
-      _emit(_message);
+      _emit(_message, _messageProduct);
     }
   }
 
-  bool canBuy(AppleProduct product) =>
+  bool get canRequestPurchase =>
+      !_disposed &&
       supported &&
       fulfillment.isConfigured &&
       currentAccountId() != null &&
-      _available &&
       !_loading &&
       !_busy &&
       !_recoveryFailed &&
-      _unfinished.isEmpty &&
+      _unfinished.isEmpty;
+
+  bool canBuy(AppleProduct product) =>
+      canRequestPurchase &&
+      _available &&
       _products.containsKey(product.productId);
+
+  /// 重查后仅继续本次点击对应的套餐和业务账号。
+  Future<void> requestPurchase(
+    AppleProduct product, {
+    required bool Function() isSelectionCurrent,
+  }) async {
+    if (!canRequestPurchase) return;
+    if (canBuy(product)) {
+      await buy(product);
+      return;
+    }
+
+    final accountId = currentAccountId();
+    if (!await _reloadProducts(selectedProduct: () => product) ||
+        _disposed ||
+        !isSelectionCurrent()) {
+      return;
+    }
+    if (currentAccountId() != accountId) {
+      _emit('登录账号已变化，请重新点击购买');
+      return;
+    }
+    if (_recoveryFailed || _unfinished.isNotEmpty) {
+      _emit('请先重试确认未完成的购买');
+      return;
+    }
+    await buy(product);
+  }
 
   Future<void> buy(AppleProduct product) async {
     if (!canBuy(product)) return;
     final accountId = currentAccountId()!;
+    final productDetails = _products[product.productId]!;
     _busy = true;
     _emit('正在连接苹果支付');
     try {
@@ -183,7 +262,7 @@ class ApplePurchaseController {
         throw StateError('无效账号标识');
       }
       // 返回 true 只代表发起购买，不代表支付或权益发放成功。
-      if (!await gateway.buy(_products[product.productId]!, token)) {
+      if (!await gateway.buy(productDetails, token)) {
         _busy = false;
         _emit('未能发起购买，请重试');
       }
@@ -227,7 +306,7 @@ class ApplePurchaseController {
       _busy = false;
       _emit('交易信息不完整，请联系客服核实');
       _unfinished['${purchase.productID}:missing-id'] = purchase;
-      _emit(_message);
+      _emit(_message, _messageProduct);
       return;
     }
     // 不同签名交易（含不同环境/更新后的撤销信息）不能共享内存发放缓存。
@@ -262,7 +341,7 @@ class ApplePurchaseController {
       _emit('购买结果待确认，请重试确认或联系客服');
     } finally {
       _busy = false;
-      _emit(_message);
+      _emit(_message, _messageProduct);
     }
   }
 
@@ -274,7 +353,7 @@ class ApplePurchaseController {
     await _queue;
     await _recoverUnfinished();
     _busy = false;
-    _emit(_message);
+    _emit(_message, _messageProduct);
   }
 
   Future<void> _recoverUnfinished() async {

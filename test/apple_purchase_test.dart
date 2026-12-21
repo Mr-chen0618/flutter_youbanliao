@@ -51,7 +51,9 @@ class FakeGateway implements ApplePurchaseGateway {
   bool failComplete = false;
   bool buyResult = true;
   bool wrongType = false;
+  Completer<void>? queryWait;
   List<ProductDetails>? results;
+  final queuedResults = <List<ProductDetails>>[];
   List<PurchaseDetails> previous = [];
   @override
   Stream<List<PurchaseDetails>> get updates => stream.stream;
@@ -61,9 +63,12 @@ class FakeGateway implements ApplePurchaseGateway {
   Future<ProductDetailsResponse> query(Set<String> ids) async {
     queried = ids;
     queryCalls++;
+    await queryWait?.future;
     if (queryFailures-- > 0) throw StateError('transient store error');
     return ProductDetailsResponse(
-      productDetails: results ?? AppleProduct.values.map(detail).toList(),
+      productDetails: queuedResults.isNotEmpty
+          ? queuedResults.removeAt(0)
+          : results ?? AppleProduct.values.map(detail).toList(),
       notFoundIDs: [],
     );
   }
@@ -315,6 +320,137 @@ void main() {
     await controller.reloadProducts();
     expect(controller.canBuy(AppleProduct.coins60), isTrue);
   });
+  test('purchase retry stops if the business account changes', () async {
+    gateway.results = [detail(AppleProduct.vip3)];
+    await controller.start();
+    gateway.queryWait = Completer<void>();
+    gateway.results = [detail(AppleProduct.vip12)];
+
+    final request = controller.requestPurchase(
+      AppleProduct.vip12,
+      isSelectionCurrent: () => true,
+    );
+    active = 'B';
+    gateway.queryWait!.complete();
+    await request;
+
+    expect(gateway.boughtId, isNull);
+    expect(controller.state.message, '登录账号已变化，请重新点击购买');
+  });
+
+  for (final recovered in [true, false]) {
+    testWidgets('membership purchase retries missing product ($recovered)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      gateway.results = [detail(AppleProduct.vip3)];
+      await tester.runAsync(controller.start);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            applePurchaseControllerProvider.overrideWithValue(controller),
+            authSessionProvider.overrideWith(
+              (ref) async => const AuthSession('A', profileCompleted: true),
+            ),
+          ],
+          child: ScreenUtilInit(
+            designSize: const Size(375, 812),
+            builder: (context, child) =>
+                const MaterialApp(home: MembershipCenterPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final queriesBeforeTap = gateway.queryCalls;
+      expect(queriesBeforeTap, 4); // Startup plus three page queries.
+      expect(find.textContaining('App Store 未返回所选套餐'), findsOneWidget);
+      expect(gateway.boughtId, isNull);
+      gateway.queryWait = Completer<void>();
+      gateway.results = recovered ? [detail(AppleProduct.vip12)] : [];
+
+      await tester.tap(find.text('立即开通'));
+      await tester.pump();
+      expect(find.text('正在重新查询所选套餐…'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '处理中…'))
+            .onPressed,
+        isNull,
+      );
+      gateway.queryWait!.complete();
+      await tester.pumpAndSettle();
+
+      expect(gateway.queryCalls, queriesBeforeTap + (recovered ? 1 : 3));
+      if (recovered) {
+        expect(gateway.boughtId, AppleProduct.vip12.productId);
+      } else {
+        expect(gateway.boughtId, isNull);
+        expect(find.textContaining('App Store 未返回所选套餐'), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(find.widgetWithText(FilledButton, '立即开通'))
+              .onPressed,
+          isNotNull,
+        );
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets('membership loads a missing default plan before a tap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    gateway.results = [detail(AppleProduct.vip3)];
+    gateway.queryWait = Completer<void>();
+    late Future<void> startup;
+    await tester.runAsync(() async {
+      startup = controller.start();
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          applePurchaseControllerProvider.overrideWithValue(controller),
+          authSessionProvider.overrideWith(
+            (ref) async => const AuthSession('A', profileCompleted: true),
+          ),
+        ],
+        child: ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder: (context, child) =>
+              const MaterialApp(home: MembershipCenterPage()),
+        ),
+      ),
+    );
+    expect(controller.state.loading, isTrue);
+    gateway.queuedResults.addAll([
+      [detail(AppleProduct.vip3)], // Startup.
+      [detail(AppleProduct.vip3)], // First query for the selected plan.
+      [detail(AppleProduct.vip3), detail(AppleProduct.vip12)],
+    ]);
+    await tester.runAsync(() async {
+      gateway.queryWait!.complete();
+      await startup;
+    });
+    await tester.pumpAndSettle();
+
+    expect(gateway.queryCalls, 3);
+    expect(controller.canBuy(AppleProduct.vip12), isTrue);
+    expect(gateway.boughtId, isNull);
+    await tester.tap(find.text('立即开通'));
+    await tester.pumpAndSettle();
+    expect(gateway.boughtId, AppleProduct.vip12.productId);
+    expect(gateway.queryCalls, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('coin page displays Apple price and submits selected product', (
     tester,
   ) async {

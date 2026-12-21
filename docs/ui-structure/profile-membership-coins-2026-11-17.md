@@ -38,3 +38,13 @@ Figma 文件 `sZdTOBC0a94JYUYKgAJr8e` 的「设计中」页面包含两张新增
 首页MockServer仅对预置目录按稳定ID哈希取模3分配，活动8/24、友伴6/20（排除本人前），筛选/刷新保持稳定；新发布内容不随机授予会员。HomeActivityModel、HomeCompanionModel增加可选isVip，旧JSON默认false、序列化和copyWith保留。未修改购买、发放或真实服务。涉及profile_page、profile_shop_page、首页两卡、HomeMockServer、两模型及shared VipBadge和三份profile资源。
 
 验证：Dart格式化及同范围Dart analyze无问题；git diff --check通过。Flutter analyze因SDK缺少旧名analysis_server.dart.snapshot无法运行，改用SDK自带dart analyze。现有首页/个人资料/购买3个测试文件启动失败（0通过，3个加载失败），缺少darwin-x64/flutter_tester，见[专项记录](../testing/vip-2026-12-02.md)。未完成：本次无已知代码待办；未验证：原生视觉、会员购买返回后的双态设备操作、构建和测试用例执行。下一步恢复Flutter宿主测试组件后重跑专项命令，在设备检查非会员/有效会员/已过期三态及长昵称。
+
+## 2026-12-21 会员按钮重查商品
+
+- 会员中心已接入「立即开通」重查。业务账号及交易前置条件满足时，选中档位未加载或 StoreKit 不可用也可以点击。点击期间显示查询状态并防重复提交。查到原选中档位后，同一次点击接着调用现有 Apple 购买流程。退出页面、切换套餐或业务账号、出现未完成交易时，中止自动发起。
+- App Store 未返回所选商品、商品类型不匹配、查询失败或商店不可用时，在按钮上方显示对应原因。查询结束后可再次点击。金币充值继续使用既有购买入口。涉及 `profile_shop_page.dart` 和 `apple_purchase_controller.dart`，无商品 ID 或数据契约变更。
+- 已完成客户端交互与自动化回归。macOS 定向支付及本机账本测试 33/33 通过，静态分析与格式检查通过。命令、范围与真机下一步见 [本轮支付验证](../testing/apple-iap-local-2026-11-18.md#2026-12-21-会员按钮重查回归)。
+
+### 2026-12-21 选中套餐缺失时自动补查
+
+会员中心进入页面、恢复前台或选中缺失的套餐时，商品查询以当前选中档位为准。若查询已返回其他商品但缺少选中套餐，会等待约 0.5 秒和 1 秒自动补查，单轮最多查询 3 次。已有启动查询在运行时，页面先等结果，再按当前档位补查。补查恢复后等待用户点击购买。仍未返回时保持「立即开通」可重试，并在按钮上方提示原因。识别到商品类型不符时直接提示类型问题。涉及 `profile_shop_page.dart`、`apple_purchase_controller.dart`，不涉及商品 ID 或数据契约。实现及定向回归已完成，iPhone 真机沙盒仍待验证。见[回归记录](../testing/apple-iap-local-2026-11-18.md#2026-12-21-选中套餐自动补查回归)。
