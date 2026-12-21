@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,12 +29,13 @@ PurchaseDetails purchase({
   String? id = 'tx1',
   PurchaseStatus status = PurchaseStatus.purchased,
   AppleProduct product = AppleProduct.coins60,
+  String receipt = 'signed-jws',
 }) => PurchaseDetails(
   purchaseID: id,
   productID: product.productId,
   verificationData: PurchaseVerificationData(
     localVerificationData: '',
-    serverVerificationData: 'signed-jws',
+    serverVerificationData: receipt,
     source: 'app_store',
   ),
   transactionDate: '1',
@@ -48,8 +51,11 @@ class FakeGateway implements ApplePurchaseGateway {
   String? boughtId;
   String? boughtToken;
   bool available = true;
+  int syncCalls = 0;
+  void Function()? onSync;
   bool failComplete = false;
   bool buyResult = true;
+  PurchaseDetails? purchaseResult;
   bool wrongType = false;
   Completer<void>? queryWait;
   List<ProductDetails>? results;
@@ -76,12 +82,19 @@ class FakeGateway implements ApplePurchaseGateway {
   @override
   Future<List<PurchaseDetails>> unfinished() async => List.of(previous);
   @override
+  Future<void> syncTransactions() async {
+    syncCalls++;
+    onSync?.call();
+  }
+
+  @override
   bool isConsumable(ProductDetails product) => !wrongType;
   @override
-  Future<bool> buy(ProductDetails product, String token) async {
+  Future<PurchaseDetails?> buy(ProductDetails product, String token) async {
     boughtId = product.id;
     boughtToken = token;
-    return buyResult;
+    if (!buyResult) throw StateError('purchase failed to start');
+    return purchaseResult;
   }
 
   @override
@@ -100,6 +113,7 @@ class FakeGateway implements ApplePurchaseGateway {
 class FakeFulfillment implements PurchaseFulfillmentRepository {
   bool configured = true;
   bool fail = false;
+  bool transactionNotFound = false;
   int deliveries = 0;
   Completer<String>? tokenWait;
   Completer<PurchaseEntitlements>? loadWait;
@@ -122,6 +136,9 @@ class FakeFulfillment implements PurchaseFulfillmentRepository {
   Future<PurchaseEntitlements> verifyAndDeliver(
     PurchaseDetails purchase,
   ) async {
+    if (transactionNotFound) {
+      throw PlatformException(code: 'transaction_not_found');
+    }
     if (fail) throw StateError('verification failed');
     deliveries++;
     return const PurchaseEntitlements(accountId: 'A', coinBalance: 60);
@@ -269,14 +286,63 @@ void main() {
   test('two coin purchases finish and leave the third available', () async {
     await controller.start();
     for (final id in ['first', 'second']) {
+      gateway.purchaseResult = purchase(id: id);
       await controller.buy(AppleProduct.coins60);
-      await gateway.send(purchase(id: id));
       await gateway.send(purchase(id: id));
       expect(controller.canBuy(AppleProduct.coins60), isTrue);
     }
     expect(backend.deliveries, 2);
     expect(gateway.completions, ['first', 'second']);
   });
+  test(
+    'manual confirmation syncs a missing Apple transaction and credits once',
+    () async {
+      await controller.start();
+      backend.transactionNotFound = true;
+      await gateway.send(purchase());
+      expect(controller.canBuy(AppleProduct.coins60), isFalse);
+
+      await controller.retryUnfinished();
+      expect(gateway.syncCalls, 0);
+      expect(backend.deliveries, 0);
+
+      gateway.onSync = () {
+        backend.transactionNotFound = false;
+        gateway.previous = [purchase()];
+      };
+      await controller.retryUnfinished(userInitiated: true);
+      expect(gateway.syncCalls, 1);
+      expect(controller.canBuy(AppleProduct.coins60), isTrue);
+      expect(backend.deliveries, 1);
+      expect(gateway.completions, ['tx1']);
+    },
+  );
+  test(
+    'retry replaces stale signed data for the same Sandbox transaction',
+    () async {
+      String receipt(String version) {
+        final payload = base64Url.encode(
+          utf8.encode(
+            jsonEncode({'environment': 'Sandbox', 'version': version}),
+          ),
+        );
+        return 'test.$payload.signature';
+      }
+
+      await controller.start();
+      backend.transactionNotFound = true;
+      await gateway.send(purchase(receipt: receipt('stale')));
+      backend.transactionNotFound = false;
+      gateway.previous = [purchase(receipt: receipt('fresh'))];
+
+      await controller.retryUnfinished(userInitiated: true);
+
+      expect(gateway.syncCalls, 0);
+      expect(gateway.completions, ['tx1']);
+      expect(backend.deliveries, 1);
+      expect(controller.canBuy(AppleProduct.coins60), isTrue);
+    },
+  );
   test(
     'startup queries unfinished StoreKit transactions without a shop page',
     () async {

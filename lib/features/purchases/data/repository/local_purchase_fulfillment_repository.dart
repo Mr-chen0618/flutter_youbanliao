@@ -37,21 +37,86 @@ class LocalPurchaseFulfillmentRepository
                 )
                 as Map)
             .cast<String, dynamic>();
-    // 每账号仅初始化一次；保留已有充值与消费，重启不会补满余额。
-    if (account['initialCoinsGranted'] != true) {
-      final environment = account['activeEnvironment'] as String;
-      final environments = account['environments'] as Map<String, dynamic>;
-      final wallet =
-          environments.putIfAbsent(
-                environment,
-                () => <String, dynamic>{'coins': 0, 'vipExpiresAt': null},
-              )
-              as Map;
-      wallet['coins'] = (wallet['coins'] as int? ?? 0) + initialCoins;
-      account['initialCoinsGranted'] = true;
-      accounts[id] = account;
-    }
+    _initializeLegacyGrant(ledger, id, account);
+    _wallet(account, account['activeEnvironment'] as String);
+    accounts[id] = account;
     return account;
+  }
+
+  Map<String, dynamic> _wallet(
+    Map<String, dynamic> account,
+    String environment,
+  ) {
+    final environments = account['environments'] as Map;
+    final wallet =
+        (environments.putIfAbsent(
+                  environment,
+                  () => <String, dynamic>{'coins': 0, 'vipExpiresAt': null},
+                )
+                as Map)
+            .cast<String, dynamic>();
+    if (wallet['initialCoinsGranted'] != true) {
+      wallet['coins'] = (wallet['coins'] as int? ?? 0) + initialCoins;
+      wallet['initialCoinsGranted'] = true;
+    }
+    account['initialCoinsGranted'] = true;
+    return wallet;
+  }
+
+  void _initializeLegacyGrant(
+    Map<String, dynamic> ledger,
+    String id,
+    Map<String, dynamic> account,
+  ) {
+    final wallets = account['environments'] as Map;
+    if (account['initialCoinsGranted'] != true ||
+        wallets.isEmpty ||
+        wallets.values.any(
+          (wallet) => (wallet as Map)['initialCoinsGranted'] == true,
+        )) {
+      return;
+    }
+
+    // 旧版只给一个钱包发放。用已有充值、签到奖励与礼物扣款推算原发放钱包。
+    final netCoins = <String, int>{};
+    void addMovement(String? environment, int delta) {
+      if (environment != null) {
+        netCoins.update(
+          environment,
+          (amount) => amount + delta,
+          ifAbsent: () => delta,
+        );
+      }
+    }
+
+    for (final transaction
+        in (ledger['transactions'] as Map).values.cast<Map>()) {
+      if (transaction['accountId'] == id) {
+        addMovement(
+          transaction['environment'] as String?,
+          transaction['coins'] as int? ?? 0,
+        );
+      }
+    }
+    for (final entry in (account['growthRewards'] as Map? ?? {}).entries) {
+      addMovement((entry.key as String).split(':').first, entry.value as int);
+    }
+    for (final gift in (ledger['chatGifts'] as Map? ?? {}).values.cast<Map>()) {
+      if (gift['accountId'] == id) {
+        addMovement(
+          gift['environment'] as String?,
+          -(gift['cost'] as int? ?? 0),
+        );
+      }
+    }
+
+    final grantedEnvironment =
+        wallets.keys.where((environment) {
+          final coins = (wallets[environment] as Map)['coins'] as int? ?? 0;
+          return coins - (netCoins[environment] ?? 0) == initialCoins;
+        }).firstOrNull ??
+        wallets.keys.first;
+    (wallets[grantedEnvironment] as Map)['initialCoinsGranted'] = true;
   }
 
   @override
@@ -83,7 +148,11 @@ class LocalPurchaseFulfillmentRepository
     if (id == null || id.isEmpty || product == null) {
       throw StateError('无效商品或交易');
     }
-    final verified = await verifier.verify(id, product.productId);
+    final verified = await verifier.verify(
+      id,
+      product.productId,
+      transactionData: purchase.verificationData.serverVerificationData,
+    );
     if (verified.transactionId != id ||
         verified.productId != product.productId ||
         !const {
@@ -110,6 +179,7 @@ class LocalPurchaseFulfillmentRepository
       }
       // 不把来源不明的历史交易绑定到回调时的登录用户。
       if (owner == null || account == null) throw StateError('交易账号无法匹配，请联系客服');
+      _initializeLegacyGrant(ledger, owner, account);
       final environment = verified.environment;
       final key = '$environment:$id';
       final transactions = ledger['transactions'] as Map<String, dynamic>;
@@ -119,16 +189,11 @@ class LocalPurchaseFulfillmentRepository
             existing['productId'] != product.productId) {
           throw StateError('交易归属不一致');
         }
+        _wallet(account, environment);
+        accounts[owner] = account;
         return _snapshot(owner, account, environment);
       }
-      final environments = account['environments'] as Map<String, dynamic>;
-      final wallet =
-          (environments.putIfAbsent(
-                    environment,
-                    () => <String, dynamic>{'coins': 0, 'vipExpiresAt': null},
-                  )
-                  as Map)
-              .cast<String, dynamic>();
+      final wallet = _wallet(account, environment);
       final now = _now().toUtc();
       if (product.isMembership) {
         final expiry = DateTime.tryParse(
@@ -142,7 +207,6 @@ class LocalPurchaseFulfillmentRepository
       } else {
         wallet['coins'] = (wallet['coins'] as int) + product.quantity;
       }
-      environments[environment] = wallet;
       account['activeEnvironment'] = environment;
       accounts[owner] = account;
       transactions[key] = {

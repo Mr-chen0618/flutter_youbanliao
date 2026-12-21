@@ -12,7 +12,11 @@ class FakeVerifier implements LocalAppleTransactionVerifier {
   String environment = 'Sandbox';
   bool reject = false;
   @override
-  Future<VerifiedAppleTransaction> verify(String id, String product) async {
+  Future<VerifiedAppleTransaction> verify(
+    String id,
+    String product, {
+    String? transactionData,
+  }) async {
     if (reject) throw StateError('unverified');
     return VerifiedAppleTransaction(
       transactionId: id,
@@ -73,11 +77,71 @@ void main() {
     await store.transaction((ledger) {
       final account = (ledger['accounts'] as Map)['new'] as Map;
       account.remove('initialCoinsGranted');
-      ((account['environments'] as Map)['Production'] as Map)['coins'] = 60;
+      final wallet = (account['environments'] as Map)['Production'] as Map;
+      wallet.remove('initialCoinsGranted');
+      wallet['coins'] = 60;
     });
     expect((await reopened.loadEntitlements('new')).coinBalance, 10060);
     expect((await reopened.loadEntitlements('new')).coinBalance, 10060);
   });
+  test(
+    'first sandbox purchase adds to initial balance and keeps paid wallets separate',
+    () async {
+      final defaults = LocalPurchaseFulfillmentRepository(
+        PurchaseLedgerStore(directory: () async => directory),
+        verifier,
+        now: () => now,
+      );
+      verifier.token = await defaults.accountToken('new');
+      expect((await defaults.loadEntitlements('new')).coinBalance, 10000);
+      final first = await defaults.verifyAndDeliver(
+        transaction(AppleProduct.coins60, 'first'),
+      );
+      expect(first.coinBalance, 10060);
+      final second = await defaults.verifyAndDeliver(
+        transaction(AppleProduct.coins60, 'second'),
+      );
+      expect(second.coinBalance, 10120);
+      verifier.environment = 'Production';
+      final production = await defaults.verifyAndDeliver(
+        transaction(AppleProduct.coins320, 'production'),
+      );
+      expect(production.coinBalance, 10320);
+    },
+  );
+  test(
+    'legacy sandbox balance gets one grant without losing purchases or spending',
+    () async {
+      await repository.verifyAndDeliver(
+        transaction(AppleProduct.coins60, 'paid'),
+      );
+      final store = PurchaseLedgerStore(directory: () async => directory);
+      await store.transaction((ledger) {
+        final account = (ledger['accounts'] as Map)['A'] as Map;
+        final wallets = account['environments'] as Map;
+        final production = wallets['Production'] as Map;
+        final sandbox = wallets['Sandbox'] as Map;
+        production.remove('initialCoinsGranted');
+        production['coins'] = 10000;
+        sandbox.remove('initialCoinsGranted');
+        sandbox['coins'] = 50;
+        ledger['chatGifts'] = {
+          'A:test': {'accountId': 'A', 'environment': 'Sandbox', 'cost': 10},
+        };
+      });
+      final defaults = LocalPurchaseFulfillmentRepository(
+        store,
+        verifier,
+        now: () => now,
+      );
+      expect((await defaults.loadEntitlements('A')).coinBalance, 10050);
+      final replay = await defaults.verifyAndDeliver(
+        transaction(AppleProduct.coins60, 'paid'),
+      );
+      expect(replay.coinBalance, 10050);
+      expect((await defaults.loadEntitlements('A')).coinBalance, 10050);
+    },
+  );
   test('payment UUID persists across restart and differs by account', () async {
     expect(await open().accountToken('A'), verifier.token);
     expect(await repository.accountToken('B'), isNot(verifier.token));

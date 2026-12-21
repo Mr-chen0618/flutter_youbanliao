@@ -24,6 +24,8 @@ import StoreKit
 
 /// 直接查询 Apple 交易并要求 verified，不信任 Dart 回调状态或客户端解码的 JSON。
 final class LocalApplePurchaseVerifier: NSObject, FlutterPlugin {
+  @MainActor private var recentPurchases: [UInt64: VerificationResult<StoreKit.Transaction>] = [:]
+
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: "youbanliao/apple_purchase_verification", binaryMessenger: registrar.messenger())
@@ -31,20 +33,57 @@ final class LocalApplePurchaseVerifier: NSObject, FlutterPlugin {
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "verifyTransaction" || call.method == "finishTransaction" else {
+    guard ["purchaseProduct", "verifyTransaction", "finishTransaction"].contains(call.method) else {
       result(FlutterMethodNotImplemented)
       return
     }
     guard let args = call.arguments as? [String: Any],
-      let idString = args["transactionId"] as? String, let id = UInt64(idString),
       let productID = args["productId"] as? String else {
       result(FlutterError(code: "invalid_transaction", message: "交易信息不完整", details: nil))
       return
     }
     Task { @MainActor in
+      if call.method == "purchaseProduct" {
+        do {
+          guard let token = args["accountToken"] as? String, let uuid = UUID(uuidString: token),
+            let product = try await Product.products(for: [productID]).first,
+            product.type == .consumable else {
+            throw VerificationFailure.invalid
+          }
+          switch try await product.purchase(options: [.appAccountToken(uuid)]) {
+          case .success(let verification):
+            let id = verification.unsafePayloadValue.id
+            if case .verified = verification {
+              self.recentPurchases[id] = verification
+            }
+            result([
+              "status": "purchased", "transactionId": String(id),
+              "verificationData": verification.jwsRepresentation
+            ])
+          case .pending:
+            result(["status": "pending"])
+          case .userCancelled:
+            result(["status": "canceled"])
+          @unknown default:
+            throw VerificationFailure.invalid
+          }
+        } catch {
+          result(FlutterError(code: "purchase_start_failed", message: "无法发起苹果购买", details: nil))
+        }
+        return
+      }
+      guard let idString = args["transactionId"] as? String, let id = UInt64(idString) else {
+        result(FlutterError(code: "invalid_transaction", message: "交易信息不完整", details: nil))
+        return
+      }
       if call.method == "finishTransaction" {
         do {
-          try await Self.finish(id: id, productID: productID)
+          if let verification = self.recentPurchases[id] {
+            try await Self.finish(verification, productID: productID)
+            self.recentPurchases.removeValue(forKey: id)
+          } else {
+            try await Self.finishUnfinished(id: id, productID: productID)
+          }
           result(nil)
         } catch {
           result(FlutterError(code: "transaction_finish_failed", message: "无法结束苹果交易", details: nil))
@@ -52,10 +91,19 @@ final class LocalApplePurchaseVerifier: NSObject, FlutterPlugin {
         return
       }
       do {
+        // 直接复用本次原生购买结果，避免等待新交易进入历史序列。
+        if let verification = self.recentPurchases[id],
+          let verificationData = args["verificationData"] as? String,
+          verification.jwsRepresentation == verificationData {
+          result(try Self.checked(verification, productID: productID))
+          return
+        }
         // 新购回调到达时，交易可能尚未出现在 StoreKit 的查询结果中。
         for attempt in 0..<3 {
           if let verification = await Self.findTransaction(id: id) {
-            result(try Self.checked(verification, productID: productID))
+            let fields = try Self.checked(verification, productID: productID)
+            self.recentPurchases[id] = verification
+            result(fields)
             return
           }
           if attempt < 2 {
@@ -79,17 +127,23 @@ final class LocalApplePurchaseVerifier: NSObject, FlutterPlugin {
     return nil
   }
 
-  private static func finish(id: UInt64, productID: String) async throws {
+  private static func finishUnfinished(id: UInt64, productID: String) async throws {
     // 消耗型交易可能已结束并从历史中消失。只结束仍在待处理队列中的交易。
     for await verification in StoreKit.Transaction.unfinished {
       guard verification.unsafePayloadValue.id == id else { continue }
-      guard case .verified(let transaction) = verification,
-        transaction.productID == productID, transaction.productType == .consumable else {
-        throw VerificationFailure.invalid
-      }
-      await transaction.finish()
+      try await finish(verification, productID: productID)
       return
     }
+  }
+
+  private static func finish(
+    _ verification: VerificationResult<StoreKit.Transaction>, productID: String
+  ) async throws {
+    guard case .verified(let transaction) = verification,
+      transaction.productID == productID, transaction.productType == .consumable else {
+      throw VerificationFailure.invalid
+    }
+    await transaction.finish()
   }
 
   private static func checked(

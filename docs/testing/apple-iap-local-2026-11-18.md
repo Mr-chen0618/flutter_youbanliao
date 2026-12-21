@@ -101,3 +101,10 @@ macOS 本地执行 `flutter test --no-pub test/apple_purchase_test.dart`：17/17
 ### 2026-12-21 标题文案回归
 
 历史沙盒操作第 4 步的「测试余额标题带‘测试’」已更新为验收时查看系统购买面板中的环境，App 内只显示「金币余额」「友伴聊 VIP」。两条现有 Widget 流程加载 Sandbox 权益并断言该文案。macOS `flutter test --no-pub test/apple_purchase_test.dart test/local_purchase_fulfillment_test.dart --reporter expanded` 35/35 通过，定向 `dart analyze`、格式检查及 `git diff --check` 通过。未重新打包或在真机验证；随本轮内购修复归档后核对。
+
+### 2026-12-21 原生直购与初始钱包回归
+
+- 用户反馈 `fd764aa` 版仍在连续两笔后待确认，手动重试未恢复。另报告 10000 余额在首次充值后从 0 起算。已确认前一版依赖交易历史查询和内存旧回调，缺少对 StoreKit 的手动同步；初始赠币仅记在 Production 钱包。原现场的 StoreKit 错误码未知。
+- 最终路径直接保留原生购买结果、核对原生验证状态、绑定账号并原子发放后结束订单。手动确认先重取 StoreKit 待处理数据，必要时同步一次，确认完成后清理同一环境的旧回调。消费、增长奖励和付费余额继续按交易环境隔离，各环境初次使用发一次初始金币。旧钱包字段见 [初始化约定](../data/initial-data.md#2026-12-21-内购钱包按环境初始化)。
+- macOS 执行 `flutter test --no-pub test/apple_purchase_test.dart test/local_purchase_fulfillment_test.dart test/chat_gift_test.dart test/growth_repository_test.dart --reporter expanded`，44/44 通过。覆盖同档连买、同步后确认、旧更新归并、Sandbox 10000 → 10060 → 10120、旧账本已购及已扣除余额保留、重复交易只发一次、送礼和增长奖励。初轮 Dart 编译因旧钱包变量残留失败，修正后重跑通过。定向 Dart 分析、格式与 `git diff --check` 通过。Flutter 日志 `/private/tmp/youbanliao-coin-wallet-verified.log`。
+- iOS 26.1 本地 StoreKit 模拟器定向测试 `RunnerTests/testRepeatedConsumableFinishesAreIdempotent` 最终 1/1 通过。使用最终 Swift 桥接连续直购同一金币商品两笔，验证两次原生交易结果，并为每笔重复调用结束确认无残留。证据 `/private/tmp/youbanliao-native-confirmation-final.log`。该轮在用户要求停止模拟器复测时已结束，之后未再启动模拟器。没有运行真机 Apple 沙盒。下一步由用户重新打包覆盖安装，真机连续充值同一档三次，并用原账号验证旧余额与手动补单。

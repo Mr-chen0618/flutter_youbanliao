@@ -291,7 +291,7 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
                         (purchase.unfinishedCount > 0 ||
                                 purchase.recoveryFailed) &&
                             !purchase.busy
-                        ? controller.retryUnfinished
+                        ? () => controller.retryUnfinished(userInitiated: true)
                         : null,
                   ),
                 ],

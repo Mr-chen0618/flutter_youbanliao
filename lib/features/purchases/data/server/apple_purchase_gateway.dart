@@ -9,8 +9,9 @@ abstract class ApplePurchaseGateway {
   Future<bool> isAvailable();
   Future<ProductDetailsResponse> query(Set<String> ids);
   Future<List<PurchaseDetails>> unfinished();
+  Future<void> syncTransactions();
   bool isConsumable(ProductDetails product);
-  Future<bool> buy(ProductDetails product, String accountToken);
+  Future<PurchaseDetails?> buy(ProductDetails product, String accountToken);
   Future<void> complete(PurchaseDetails purchase);
 }
 
@@ -43,17 +44,41 @@ class StoreKitPurchaseGateway implements ApplePurchaseGateway {
           )
           .toList();
   @override
+  Future<void> syncTransactions() =>
+      InAppPurchaseStoreKitPlatformAddition().sync();
+  @override
   bool isConsumable(ProductDetails product) =>
       product is AppStoreProduct2Details &&
       product.sk2Product.type == SK2ProductType.consumable;
   @override
-  Future<bool> buy(ProductDetails product, String accountToken) =>
-      _iap.buyConsumable(
-        purchaseParam: Sk2PurchaseParam(
-          productDetails: product,
-          applicationUserName: accountToken,
-        ),
-      );
+  Future<PurchaseDetails?> buy(
+    ProductDetails product,
+    String accountToken,
+  ) async {
+    final result = await StoreKitLocalTransactionVerifier.purchase(
+      product.id,
+      accountToken,
+    );
+    final status = switch (result?['status']) {
+      'purchased' => PurchaseStatus.purchased,
+      'pending' => PurchaseStatus.pending,
+      'canceled' => PurchaseStatus.canceled,
+      _ => throw StateError('无法读取苹果购买结果'),
+    };
+    return SK2PurchaseDetails(
+      productID: product.id,
+      purchaseID: result?['transactionId'],
+      transactionDate: null,
+      status: status,
+      appAccountToken: accountToken,
+      verificationData: PurchaseVerificationData(
+        localVerificationData: '',
+        serverVerificationData: result?['verificationData'] ?? '',
+        source: 'app_store',
+      ),
+    );
+  }
+
   @override
   Future<void> complete(PurchaseDetails purchase) {
     final id = purchase.purchaseID;

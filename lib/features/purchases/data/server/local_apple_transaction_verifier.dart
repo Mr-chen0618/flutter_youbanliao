@@ -19,8 +19,9 @@ class VerifiedAppleTransaction {
 abstract class LocalAppleTransactionVerifier {
   Future<VerifiedAppleTransaction> verify(
     String transactionId,
-    String productId,
-  );
+    String productId, {
+    String? transactionData,
+  });
 }
 
 class StoreKitLocalTransactionVerifier
@@ -35,15 +36,26 @@ class StoreKitLocalTransactionVerifier
         'productId': productId,
       });
 
+  static Future<Map<String, String>?> purchase(
+    String productId,
+    String accountToken,
+  ) => _channel.invokeMapMethod<String, String>('purchaseProduct', {
+    'productId': productId,
+    'accountToken': accountToken,
+  });
+
   @override
   Future<VerifiedAppleTransaction> verify(
     String transactionId,
-    String productId,
-  ) async {
-    final result = await _channel.invokeMapMethod<String, dynamic>(
-      'verifyTransaction',
-      {'transactionId': transactionId, 'productId': productId},
-    );
+    String productId, {
+    String? transactionData,
+  }) async {
+    final result = await _channel
+        .invokeMapMethod<String, dynamic>('verifyTransaction', {
+          'transactionId': transactionId,
+          'productId': productId,
+          'verificationData': transactionData,
+        });
     if (result == null ||
         result['transactionId'] != transactionId ||
         result['productId'] != productId ||

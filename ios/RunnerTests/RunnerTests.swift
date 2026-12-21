@@ -65,30 +65,41 @@ final class RunnerTests: XCTestCase {
 
   func testRepeatedConsumableFinishesAreIdempotent() async throws {
     let token = UUID()
-    let available = try await Product.products(for: [products[0]])
-    let product = try XCTUnwrap(available.first)
+    let bridge = LocalApplePurchaseVerifier()
     for _ in 0..<2 {
-      let purchase = try await product.purchase(options: [.appAccountToken(token)])
-      guard case .success(.verified(let transaction)) = purchase else {
-        XCTFail("StoreKit did not complete the test purchase")
-        return
+      let purchase: Any? = await withCheckedContinuation { continuation in
+        bridge.handle(
+          FlutterMethodCall(methodName: "purchaseProduct", arguments: [
+            "productId": products[0], "accountToken": token.uuidString
+          ])
+        ) { continuation.resume(returning: $0) }
       }
-      let verified = await verify(transaction)
-      XCTAssertNotNil(verified as? [String: Any])
+      let details = try XCTUnwrap(purchase as? [String: Any])
+      XCTAssertEqual(details["status"] as? String, "purchased")
+      let id = try XCTUnwrap(details["transactionId"] as? String)
+      let signed = try XCTUnwrap(details["verificationData"] as? String)
+      let arguments = [
+        "transactionId": id, "productId": products[0], "verificationData": signed
+      ]
+      let verification: Any? = await withCheckedContinuation { continuation in
+        bridge.handle(FlutterMethodCall(methodName: "verifyTransaction", arguments: arguments)) {
+          continuation.resume(returning: $0)
+        }
+      }
+      let verified = try XCTUnwrap(verification as? [String: Any])
+      XCTAssertEqual(verified["transactionId"] as? String, id)
+      XCTAssertEqual(verified["accountToken"] as? String, token.uuidString.lowercased())
 
       for _ in 0..<2 {
         let result: Any? = await withCheckedContinuation { continuation in
-          LocalApplePurchaseVerifier().handle(
-            FlutterMethodCall(methodName: "finishTransaction", arguments: [
-              "transactionId": String(transaction.id),
-              "productId": transaction.productID
-            ])
-          ) { continuation.resume(returning: $0) }
+          bridge.handle(FlutterMethodCall(methodName: "finishTransaction", arguments: arguments)) {
+            continuation.resume(returning: $0)
+          }
         }
         XCTAssertNil(result)
       }
       for await unfinished in StoreKit.Transaction.unfinished {
-        XCTAssertNotEqual(unfinished.unsafePayloadValue.id, transaction.id)
+        XCTAssertNotEqual(String(unfinished.unsafePayloadValue.id), id)
       }
     }
   }

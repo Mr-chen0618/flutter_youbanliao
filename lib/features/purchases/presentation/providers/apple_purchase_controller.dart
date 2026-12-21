@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../../data/model/apple_product.dart';
@@ -49,6 +51,7 @@ class ApplePurchaseController {
   final _unfinished = <String, PurchaseDetails>{};
   final _delivered = <String>{};
   final _finished = <String>{};
+  final _needsAppleSync = <String>{};
   final _deliveryOwners = <String, String>{};
   final _entitlementRevision = <String, int>{};
   StreamSubscription<List<PurchaseDetails>>? _subscription;
@@ -56,6 +59,7 @@ class ApplePurchaseController {
   bool _disposed = false;
   bool _loading = false;
   bool _busy = false;
+  bool _confirming = false;
   bool _available = false;
   bool _started = false;
   bool _recoveryFailed = false;
@@ -66,7 +70,7 @@ class ApplePurchaseController {
     products: Map.unmodifiable(_products),
     entitlements: Map.unmodifiable(_entitlements),
     loading: _loading,
-    busy: _busy,
+    busy: _busy || _confirming,
     available: _available,
     message: _message,
     messageProduct: _messageProduct,
@@ -209,6 +213,7 @@ class ApplePurchaseController {
       currentAccountId() != null &&
       !_loading &&
       !_busy &&
+      !_confirming &&
       !_recoveryFailed &&
       _unfinished.isEmpty;
 
@@ -262,10 +267,10 @@ class ApplePurchaseController {
       ).hasMatch(token)) {
         throw StateError('无效账号标识');
       }
-      // 返回 true 只代表发起购买，不代表支付或权益发放成功。
-      if (!await gateway.buy(productDetails, token)) {
-        _busy = false;
-        _emit('未能发起购买，请重试');
+      final result = await gateway.buy(productDetails, token);
+      if (result != null && !_disposed) {
+        _enqueue([result]);
+        await _queue;
       }
     } catch (_) {
       _busy = false;
@@ -305,9 +310,8 @@ class ApplePurchaseController {
     final id = purchase.purchaseID;
     if (id == null || id.isEmpty) {
       _busy = false;
-      _emit('交易信息不完整，请联系客服核实');
-      _unfinished['${purchase.productID}:missing-id'] = purchase;
-      _emit(_message, _messageProduct);
+      _recoveryFailed = true;
+      _emit('Apple 交易信息不完整，请重试确认');
       return;
     }
     // 不同签名交易（含不同环境/更新后的撤销信息）不能共享内存发放缓存。
@@ -336,37 +340,109 @@ class ApplePurchaseController {
         await gateway.complete(purchase).timeout(const Duration(seconds: 20));
         _finished.add(key);
       }
-      _unfinished.remove(key);
+      _unfinished.removeWhere((pendingKey, pending) {
+        if (!_sameOrder(purchase, pending)) return false;
+        _needsAppleSync.remove(pendingKey);
+        return true;
+      });
       _emit(
         _deliveryOwners[key] == currentAccountId() ? '购买成功，权益已到账' : '购买已保存至原账号',
       );
-    } catch (_) {
-      _emit('购买结果待确认，请重试确认或联系客服');
+    } catch (error) {
+      if (error is PlatformException && error.code == 'transaction_not_found') {
+        _needsAppleSync.add(key);
+      } else {
+        _needsAppleSync.remove(key);
+      }
+      _emit(switch (error) {
+        PlatformException(code: 'transaction_not_found') =>
+          'Apple 交易还未同步，请重试确认',
+        PlatformException(code: 'transaction_unverified') =>
+          'Apple 交易验证未通过，请重试确认或联系客服',
+        _ when _delivered.contains(key) => '权益已到账，Apple 订单尚未确认完成，请重试确认',
+        _ => '购买权益还未保存，请重试确认或联系客服',
+      });
     } finally {
       _busy = false;
       _emit(_message, _messageProduct);
     }
   }
 
-  Future<void> retryUnfinished() async {
-    if (_busy || _disposed) return;
-    _busy = true;
+  Future<void> retryUnfinished({bool userInitiated = false}) async {
+    if (_busy || _confirming || _disposed) return;
+    _confirming = true;
     _emit('正在重新确认购买结果');
-    _enqueue(List.of(_unfinished.values));
-    await _queue;
-    await _recoverUnfinished();
-    _busy = false;
-    _emit(_message, _messageProduct);
+    try {
+      await _recoverUnfinished(includeLocal: true);
+      if (userInitiated &&
+          !_disposed &&
+          (_recoveryFailed || _needsAppleSync.isNotEmpty)) {
+        _emit('正在与 App Store 同步购买记录');
+        try {
+          await gateway.syncTransactions();
+        } catch (_) {
+          _emit('Apple 购买记录同步未完成，请稍后重试确认');
+          return;
+        }
+        await _recoverUnfinished(includeLocal: true);
+      }
+      if (_message == '正在重新确认购买结果' || _message == '正在与 App Store 同步购买记录') {
+        _emit('Apple 暂无待确认交易');
+      }
+    } finally {
+      _confirming = false;
+      _emit(_message, _messageProduct);
+    }
   }
 
-  Future<void> _recoverUnfinished() async {
+  bool _sameOrder(PurchaseDetails first, PurchaseDetails second) {
+    if (first.productID != second.productID ||
+        first.purchaseID != second.purchaseID) {
+      return false;
+    }
+    final firstData = first.verificationData.serverVerificationData;
+    final secondData = second.verificationData.serverVerificationData;
+    if (firstData.isEmpty || secondData.isEmpty || firstData == secondData) {
+      return true;
+    }
+    final environment = _transactionEnvironment(firstData);
+    return environment != null &&
+        environment == _transactionEnvironment(secondData);
+  }
+
+  // 仅在刷新队列时归并同一环境的回调。发放始终使用原生验证结果。
+  String? _transactionEnvironment(String signed) {
+    final parts = signed.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final payload = utf8.decode(
+        base64Url.decode(base64Url.normalize(parts[1])),
+      );
+      final fields = jsonDecode(payload);
+      final environment = fields is Map ? fields['environment'] : null;
+      return switch (environment) {
+        'Production' || 'Sandbox' || 'Xcode' => environment as String,
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> _recoverUnfinished({bool includeLocal = false}) async {
     try {
       final purchases = await gateway.unfinished().timeout(
         const Duration(seconds: 20),
       );
       if (_disposed) return;
       _recoveryFailed = false;
-      _enqueue(purchases);
+      _enqueue([
+        ...purchases,
+        if (includeLocal)
+          ..._unfinished.values.where(
+            (pending) => !purchases.any((fresh) => _sameOrder(fresh, pending)),
+          ),
+      ]);
       await _queue;
     } catch (_) {
       _recoveryFailed = true;
