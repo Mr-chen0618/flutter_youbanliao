@@ -2,6 +2,8 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 
+import 'local_apple_transaction_verifier.dart';
+
 abstract class ApplePurchaseGateway {
   Stream<List<PurchaseDetails>> get updates;
   Future<bool> isAvailable();
@@ -53,6 +55,14 @@ class StoreKitPurchaseGateway implements ApplePurchaseGateway {
         ),
       );
   @override
-  Future<void> complete(PurchaseDetails purchase) =>
-      _iap.completePurchase(purchase);
+  Future<void> complete(PurchaseDetails purchase) {
+    final id = purchase.purchaseID;
+    if (purchase is SK2PurchaseDetails &&
+        id != null &&
+        (purchase.status == PurchaseStatus.purchased ||
+            purchase.status == PurchaseStatus.restored)) {
+      return StoreKitLocalTransactionVerifier.finish(id, purchase.productID);
+    }
+    return _iap.completePurchase(purchase);
+  }
 }

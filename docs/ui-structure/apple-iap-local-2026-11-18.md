@@ -44,3 +44,9 @@
 范围：按用户要求将月度商品 ID 从 `youbanliao.vip.1months` 更正为 `youbanliao.vip.1month`，3/12 月商品不变。已同步商品枚举、Dart 支付用例、原生 StoreKit 测试配置和 Swift 测试商品清单。历史记录中的旧 ID 保留，仅代表当时配置。后台商品契约见对应文档追加更正。
 
 已完成代码映射修改；真实 App Store Connect 商品查询及真机购买未验证，尚未重新打包。下一步用新包核对月度商品加载、Apple 价格和沙盒购买；本地测试结果见支付验证报告末节。
+
+## 2026-12-21 连续充值后订单结束超时
+
+旧 Ad Hoc 包连续充值两次后出现「购买结果待确认」，重启 App 后购买按钮恢复。源码检查发现，StoreKit 插件的交易结束实现从 `Transaction.all` 查找交易，找不到时没有返回结果。已完成的消耗型交易可能不再出现在历史中，重复回调会再次进入结束流程，超时后内存待处理状态会阻止继续购买。旧包当时没有分阶段日志，仍无法确认具体失败的是验单还是结束交易。
+
+当前代码在原生验单未查到交易时自动补查两次。原生结束交易从 `Transaction.unfinished` 查找并结束匹配的已验证消耗型订单，订单已不在该序列时返回成功。Dart 控制器忽略已成功结束的同一签名交易的重复回调，并在发放持久化后才结束订单。涉及 `AppDelegate.swift`、`apple_purchase_gateway.dart`、`local_apple_transaction_verifier.dart` 和 `apple_purchase_controller.dart`，没有账本数据格式变化。[回归记录](../testing/apple-iap-local-2026-11-18.md#2026-12-21-连续金币充值交易结束回归)

@@ -88,3 +88,16 @@ macOS 本地执行 `flutter test --no-pub test/apple_purchase_test.dart`：17/17
 - 未打开 App 或发起沙盒交易。下一步在该 iPhone 打开会员中心，按默认 12 个月档执行商品查询与购买面板检查，以继续前述拒审问题验证。
 
 - 用户随后反馈，真机上的 Ad Hoc 1.0.2 (5) 已成功弹出 Apple 购买面板，未复现审核所述置灰。该结果由用户提供，所选档位、首次进入是否刷新、是否完成付款和本地发放尚未确认。用 Python `zipfile` 读取原 IPA 的 `App.framework/App`，对 UTF-8/UTF-16LE 检索找到 12 个月商品 ID 和旧版「部分商品暂不可购买，请稍后刷新」，未找到本轮新增的两条重查提示。该静态结果只能用于参考比对，未还原包的提交或完整行为。实际审核构建及审核时状态仍待核实。
+
+### 2026-12-21 连续金币充值交易结束回归
+
+- 用户报告旧 Ad Hoc 包连续两笔金币购买后显示「购买结果待确认」且按钮置灰，重启 App 后恢复。已对照应用控制器和安装的 `in_app_purchase_storekit 0.4.8+1` Swift 实现。该文案覆盖验单、持久化及交易结束失败。插件结束交易时从 `Transaction.all` 查询，找不到时不返回结果。当前内存的未完成交易受此类超时影响会禁用购买，重启重查 `Transaction.unfinished` 后可能恢复。旧包现场缺少分阶段日志，具体出错步骤未定位。
+- 当前修复以 `Transaction.unfinished` 幂等结束已验证消耗型交易，忽略已经成功结束的同一签名交易的重复回调，复用验单、发放、持久化顺序。详见[实现记录](../ui-structure/apple-iap-local-2026-11-18.md#2026-12-21-连续充值后订单结束超时)。
+- macOS 执行 `flutter test --no-pub test/apple_purchase_test.dart test/local_purchase_fulfillment_test.dart --reporter compact`，35/35 通过，新增场景覆盖两次连续购买、重复回调及第三次入口可用。定向 Dart 静态分析、格式检查及 `git diff --check` 通过。
+- 历史本地 StoreKit 记录也出现过第一笔验单通过、紧接第二笔 `transaction_not_found`，来源为 [11-18 原生记录](submission-audit-2026-11-18/native-storekit-results.md)。当前桥接对未查到交易补查两次，分别等待 0.5 和 1 秒。已找到但 StoreKit 未验证或字段不匹配的交易仍按原规则拒绝。
+- Xcode 26.1.1、iOS 26.1 iPhone 17 Pro Max 模拟器执行 `xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -parallel-testing-enabled NO -only-testing:RunnerTests/RunnerTests/testRepeatedConsumableFinishesAreIdempotent CODE_SIGNING_ALLOWED=NO`，最终 1/1 通过。使用 `Product.purchase` 连续购买同一消耗型商品两次，分别通过原生桥验单，各重复调用结束两次均返回成功，且各笔订单不再出现在未完成序列。前两轮用 `SKTestSession.buyProduct` 生成的订单未稳定出现在运行中 App 查询的交易序列，原生用例失败，最终改为 App 使用的购买 API 后通过。证据为本机 `/private/tmp/youbanliao-iap-native-final.log` 和 `/private/tmp/youbanliao-iap-derived/Logs/Test/Test-Runner-2026.12.21_16-51-14-+0800.xcresult`。
+- 未导出新版 IPA 或执行实际 Apple 沙盒。下一步用当前源码重新归档，保留原 App 安装和账本，在真机沙盒同一业务账号连续充值同一档三次，确认每笔只加一次金币、每次结束后按钮都恢复。
+
+### 2026-12-21 标题文案回归
+
+历史沙盒操作第 4 步的「测试余额标题带‘测试’」已更新为验收时查看系统购买面板中的环境，App 内只显示「金币余额」「友伴聊 VIP」。两条现有 Widget 流程加载 Sandbox 权益并断言该文案。macOS `flutter test --no-pub test/apple_purchase_test.dart test/local_purchase_fulfillment_test.dart --reporter expanded` 35/35 通过，定向 `dart analyze`、格式检查及 `git diff --check` 通过。未重新打包或在真机验证；随本轮内购修复归档后核对。

@@ -103,6 +103,7 @@ class FakeFulfillment implements PurchaseFulfillmentRepository {
   int deliveries = 0;
   Completer<String>? tokenWait;
   Completer<PurchaseEntitlements>? loadWait;
+  String? environment;
   @override
   bool get isConfigured => configured;
   @override
@@ -111,7 +112,11 @@ class FakeFulfillment implements PurchaseFulfillmentRepository {
   @override
   Future<PurchaseEntitlements> loadEntitlements(String id) async =>
       loadWait == null
-      ? PurchaseEntitlements(accountId: id, coinBalance: 0)
+      ? PurchaseEntitlements(
+          accountId: id,
+          coinBalance: 0,
+          environment: environment,
+        )
       : await loadWait!.future;
   @override
   Future<PurchaseEntitlements> verifyAndDeliver(
@@ -257,9 +262,21 @@ void main() {
       await controller.retryUnfinished();
       await gateway.send(purchase());
       expect(backend.deliveries, 1);
+      expect(gateway.completions, ['tx1']);
       expect(controller.state.unfinishedCount, 0);
     },
   );
+  test('two coin purchases finish and leave the third available', () async {
+    await controller.start();
+    for (final id in ['first', 'second']) {
+      await controller.buy(AppleProduct.coins60);
+      await gateway.send(purchase(id: id));
+      await gateway.send(purchase(id: id));
+      expect(controller.canBuy(AppleProduct.coins60), isTrue);
+    }
+    expect(backend.deliveries, 2);
+    expect(gateway.completions, ['first', 'second']);
+  });
   test(
     'startup queries unfinished StoreKit transactions without a shop page',
     () async {
@@ -348,6 +365,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       gateway.results = [detail(AppleProduct.vip3)];
       await tester.runAsync(controller.start);
+      backend.environment = 'Sandbox';
+      await tester.runAsync(() => controller.refreshEntitlements('A'));
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -364,6 +383,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('友伴聊 VIP'), findsOneWidget);
+      expect(find.text('友伴聊 VIP（测试）'), findsNothing);
       final queriesBeforeTap = gateway.queryCalls;
       expect(queriesBeforeTap, 4); // Startup plus three page queries.
       expect(find.textContaining('App Store 未返回所选套餐'), findsOneWidget);
@@ -459,6 +480,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.runAsync(controller.start);
+    backend.environment = 'Sandbox';
+    await tester.runAsync(() => controller.refreshEntitlements('A'));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -475,6 +498,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('金币余额'), findsOneWidget);
+    expect(find.text('金币余额（测试）'), findsNothing);
     expect(gateway.queryCalls, greaterThanOrEqualTo(2));
     expect(find.text('HK\$88.00'), findsOneWidget);
     expect(find.text('¥80'), findsNothing);

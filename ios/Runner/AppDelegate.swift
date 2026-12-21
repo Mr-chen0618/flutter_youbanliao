@@ -31,7 +31,7 @@ final class LocalApplePurchaseVerifier: NSObject, FlutterPlugin {
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "verifyTransaction" else {
+    guard call.method == "verifyTransaction" || call.method == "finishTransaction" else {
       result(FlutterMethodNotImplemented)
       return
     }
@@ -42,24 +42,53 @@ final class LocalApplePurchaseVerifier: NSObject, FlutterPlugin {
       return
     }
     Task { @MainActor in
+      if call.method == "finishTransaction" {
+        do {
+          try await Self.finish(id: id, productID: productID)
+          result(nil)
+        } catch {
+          result(FlutterError(code: "transaction_finish_failed", message: "无法结束苹果交易", details: nil))
+        }
+        return
+      }
       do {
-        // 新购及补单首先从 unfinished 查询，避免依赖已消费商品的恢复能力。
-        for await verification in StoreKit.Transaction.unfinished {
-          if verification.unsafePayloadValue.id == id {
+        // 新购回调到达时，交易可能尚未出现在 StoreKit 的查询结果中。
+        for attempt in 0..<3 {
+          if let verification = await Self.findTransaction(id: id) {
             result(try Self.checked(verification, productID: productID))
             return
           }
-        }
-        for await verification in StoreKit.Transaction.all {
-          if verification.unsafePayloadValue.id == id {
-            result(try Self.checked(verification, productID: productID))
-            return
+          if attempt < 2 {
+            try await Task.sleep(nanoseconds: 500_000_000 * UInt64(attempt + 1))
           }
         }
         result(FlutterError(code: "transaction_not_found", message: "未找到苹果交易，请重试", details: nil))
       } catch {
         result(FlutterError(code: "transaction_unverified", message: "苹果交易验证未通过", details: nil))
       }
+    }
+  }
+
+  private static func findTransaction(id: UInt64) async -> VerificationResult<StoreKit.Transaction>? {
+    for await verification in StoreKit.Transaction.unfinished {
+      if verification.unsafePayloadValue.id == id { return verification }
+    }
+    for await verification in StoreKit.Transaction.all {
+      if verification.unsafePayloadValue.id == id { return verification }
+    }
+    return nil
+  }
+
+  private static func finish(id: UInt64, productID: String) async throws {
+    // 消耗型交易可能已结束并从历史中消失。只结束仍在待处理队列中的交易。
+    for await verification in StoreKit.Transaction.unfinished {
+      guard verification.unsafePayloadValue.id == id else { continue }
+      guard case .verified(let transaction) = verification,
+        transaction.productID == productID, transaction.productType == .consumable else {
+        throw VerificationFailure.invalid
+      }
+      await transaction.finish()
+      return
     }
   }
 

@@ -227,7 +227,6 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
                           shop: shop,
                           balance: entitlements?.coinBalance ?? widget.balance,
                           vipExpiresAt: entitlements?.vipExpiresAt,
-                          environment: entitlements?.environment,
                         ),
                         SizedBox(height: shop.isMembership ? 40.h : 16.h),
                         for (final (index, option) in shop.options.indexed) ...[
@@ -311,13 +310,11 @@ class _ShopHero extends StatelessWidget {
     required this.shop,
     required this.balance,
     this.vipExpiresAt,
-    this.environment,
   });
 
   final _Shop shop;
   final int balance;
   final DateTime? vipExpiresAt;
-  final String? environment;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -351,9 +348,7 @@ class _ShopHero extends StatelessWidget {
             children: [
               if (shop.isMembership) ...[
                 Text(
-                  environment == 'Sandbox' || environment == 'Xcode'
-                      ? '友伴聊 VIP（测试）'
-                      : '友伴聊 VIP',
+                  '友伴聊 VIP',
                   style: TextStyle(
                     color: _ink,
                     fontSize: 18.sp,
@@ -372,9 +367,7 @@ class _ShopHero extends StatelessWidget {
                 ),
               ] else ...[
                 Text(
-                  environment == 'Sandbox' || environment == 'Xcode'
-                      ? '金币余额（测试）'
-                      : '金币余额',
+                  '金币余额',
                   style: TextStyle(
                     color: const Color(0xFFC2971C),
                     fontSize: 12.sp,

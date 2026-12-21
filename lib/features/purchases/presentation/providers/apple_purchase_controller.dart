@@ -48,6 +48,7 @@ class ApplePurchaseController {
   final _entitlements = <String, PurchaseEntitlements>{};
   final _unfinished = <String, PurchaseDetails>{};
   final _delivered = <String>{};
+  final _finished = <String>{};
   final _deliveryOwners = <String, String>{};
   final _entitlementRevision = <String, int>{};
   StreamSubscription<List<PurchaseDetails>>? _subscription;
@@ -312,6 +313,7 @@ class ApplePurchaseController {
     // 不同签名交易（含不同环境/更新后的撤销信息）不能共享内存发放缓存。
     final key =
         '${purchase.productID}:$id:${purchase.verificationData.serverVerificationData}';
+    if (_finished.contains(key)) return;
     _unfinished[key] = purchase;
     _busy = true;
     _emit('正在确认购买结果');
@@ -332,6 +334,7 @@ class ApplePurchaseController {
       // 只有已验证并持久化发放，才结束 Apple 交易。
       if (purchase.pendingCompletePurchase) {
         await gateway.complete(purchase).timeout(const Duration(seconds: 20));
+        _finished.add(key);
       }
       _unfinished.remove(key);
       _emit(

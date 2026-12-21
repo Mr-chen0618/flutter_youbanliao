@@ -63,6 +63,36 @@ final class RunnerTests: XCTestCase {
     await missing.finish()
   }
 
+  func testRepeatedConsumableFinishesAreIdempotent() async throws {
+    let token = UUID()
+    let available = try await Product.products(for: [products[0]])
+    let product = try XCTUnwrap(available.first)
+    for _ in 0..<2 {
+      let purchase = try await product.purchase(options: [.appAccountToken(token)])
+      guard case .success(.verified(let transaction)) = purchase else {
+        XCTFail("StoreKit did not complete the test purchase")
+        return
+      }
+      let verified = await verify(transaction)
+      XCTAssertNotNil(verified as? [String: Any])
+
+      for _ in 0..<2 {
+        let result: Any? = await withCheckedContinuation { continuation in
+          LocalApplePurchaseVerifier().handle(
+            FlutterMethodCall(methodName: "finishTransaction", arguments: [
+              "transactionId": String(transaction.id),
+              "productId": transaction.productID
+            ])
+          ) { continuation.resume(returning: $0) }
+        }
+        XCTAssertNil(result)
+      }
+      for await unfinished in StoreKit.Transaction.unfinished {
+        XCTAssertNotEqual(unfinished.unsafePayloadValue.id, transaction.id)
+      }
+    }
+  }
+
   func testRevokedTransactionRejected() async throws {
     let transaction = try await session.buyProduct(identifier: products[0], options: [.appAccountToken(UUID())])
     try session.refundTransaction(identifier: UInt(transaction.id))

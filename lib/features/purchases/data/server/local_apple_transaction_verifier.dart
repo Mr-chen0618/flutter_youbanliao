@@ -29,6 +29,12 @@ class StoreKitLocalTransactionVerifier
     'youbanliao/apple_purchase_verification',
   );
 
+  static Future<void> finish(String transactionId, String productId) =>
+      _channel.invokeMethod<void>('finishTransaction', {
+        'transactionId': transactionId,
+        'productId': productId,
+      });
+
   @override
   Future<VerifiedAppleTransaction> verify(
     String transactionId,
