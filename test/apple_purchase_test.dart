@@ -453,7 +453,7 @@ void main() {
       expect(find.text('友伴聊 VIP（测试）'), findsNothing);
       final queriesBeforeTap = gateway.queryCalls;
       expect(queriesBeforeTap, 4); // Startup plus three page queries.
-      expect(find.textContaining('App Store 未返回所选套餐'), findsOneWidget);
+      expect(find.textContaining('暂未获取到所选套餐'), findsOneWidget);
       expect(gateway.boughtId, isNull);
       gateway.queryWait = Completer<void>();
       gateway.results = recovered ? [detail(AppleProduct.vip12)] : [];
@@ -475,7 +475,7 @@ void main() {
         expect(gateway.boughtId, AppleProduct.vip12.productId);
       } else {
         expect(gateway.boughtId, isNull);
-        expect(find.textContaining('App Store 未返回所选套餐'), findsOneWidget);
+        expect(find.textContaining('暂未获取到所选套餐'), findsOneWidget);
         expect(
           tester
               .widget<FilledButton>(find.widgetWithText(FilledButton, '立即开通'))

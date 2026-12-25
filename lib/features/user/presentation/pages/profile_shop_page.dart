@@ -184,7 +184,7 @@ class _ProfileShopPageState extends ConsumerState<_ProfileShopPage>
             ? controller.fulfillment.isConfigured
                   ? null
                   : '充值服务暂未开放'
-            : '苹果支付仅支持 iOS');
+            : '当前平台暂不支持应用内购买');
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(

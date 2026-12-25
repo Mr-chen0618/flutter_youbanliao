@@ -93,7 +93,7 @@ class ApplePurchaseController {
     if (_started || _disposed) return;
     _started = true;
     if (!supported) {
-      _emit('苹果支付仅支持 iOS');
+      _emit('当前平台暂不支持应用内购买');
       return;
     }
     try {
@@ -108,7 +108,7 @@ class ApplePurchaseController {
       await _recoverUnfinished();
       await reloadProducts();
     } catch (_) {
-      _emit('苹果商店连接失败，请稍后重试');
+      _emit('商店连接失败，请稍后重试');
     }
   }
 
@@ -129,7 +129,7 @@ class ApplePurchaseController {
         const Duration(seconds: 12),
       );
       if (!_available) {
-        _emit('当前无法使用苹果支付');
+        _emit('应用内购买暂不可用，请稍后重试');
         return false;
       }
       for (var attempt = 1; ; attempt++) {
@@ -161,7 +161,7 @@ class ApplePurchaseController {
             if (response.productDetails.any(
               (product) => product.id == requestedProduct.productId,
             )) {
-              _emit('所选套餐的 App Store 商品类型不匹配，暂不可购买', requestedProduct);
+              _emit('所选套餐的商品类型不匹配，暂不可购买', requestedProduct);
             } else {
               if (attempt < 3) {
                 _emit('正在重新查询所选套餐…');
@@ -170,8 +170,8 @@ class ApplePurchaseController {
               }
               _emit(
                 response.error != null
-                    ? 'App Store 查询所选套餐失败，请稍后重试'
-                    : 'App Store 未返回所选套餐，暂不可购买。请切换套餐或稍后重试',
+                    ? '查询所选套餐失败，请稍后重试'
+                    : '暂未获取到所选套餐，暂不可购买。请切换套餐或稍后重试',
                 requestedProduct,
               );
             }
@@ -185,7 +185,7 @@ class ApplePurchaseController {
           return true;
         } catch (_) {
           if (attempt == 3) rethrow;
-          _emit('正在连接苹果商店…');
+          _emit('正在加载商品…');
           await _retryDelay(Duration(milliseconds: 500 * attempt));
         }
       }
@@ -193,9 +193,9 @@ class ApplePurchaseController {
       _available = _products.isNotEmpty;
       _emit(
         selectedProduct != null
-            ? '无法从 App Store 查询所选套餐，请检查网络后重试'
+            ? '无法查询所选套餐，请检查网络后重试'
             : _products.isEmpty
-            ? '暂时无法连接苹果商店，请稍后重试'
+            ? '暂时无法连接商店，请稍后重试'
             : '商品刷新未完成，可稍后重试',
         selectedProduct?.call(),
       );
@@ -255,7 +255,7 @@ class ApplePurchaseController {
     final accountId = currentAccountId()!;
     final productDetails = _products[product.productId]!;
     _busy = true;
-    _emit('正在连接苹果支付');
+    _emit();
     try {
       final token = await fulfillment
           .accountToken(accountId)
@@ -291,7 +291,7 @@ class ApplePurchaseController {
     if (AppleProduct.find(purchase.productID) == null) return;
     if (purchase.status == PurchaseStatus.pending) {
       _busy = true;
-      _emit('等待苹果确认付款');
+      _emit('等待确认购买');
       return;
     }
     if (purchase.status == PurchaseStatus.error ||
@@ -311,7 +311,7 @@ class ApplePurchaseController {
     if (id == null || id.isEmpty) {
       _busy = false;
       _recoveryFailed = true;
-      _emit('Apple 交易信息不完整，请重试确认');
+      _emit('交易信息不完整，请重试确认');
       return;
     }
     // 不同签名交易（含不同环境/更新后的撤销信息）不能共享内存发放缓存。
@@ -356,10 +356,10 @@ class ApplePurchaseController {
       }
       _emit(switch (error) {
         PlatformException(code: 'transaction_not_found') =>
-          'Apple 交易还未同步，请重试确认',
+          '交易还未同步，请重试确认',
         PlatformException(code: 'transaction_unverified') =>
-          'Apple 交易验证未通过，请重试确认或联系客服',
-        _ when _delivered.contains(key) => '权益已到账，Apple 订单尚未确认完成，请重试确认',
+          '交易验证未通过，请重试确认或联系客服',
+        _ when _delivered.contains(key) => '权益已到账，订单尚未确认完成，请重试确认',
         _ => '购买权益还未保存，请重试确认或联系客服',
       });
     } finally {
@@ -377,17 +377,17 @@ class ApplePurchaseController {
       if (userInitiated &&
           !_disposed &&
           (_recoveryFailed || _needsAppleSync.isNotEmpty)) {
-        _emit('正在与 App Store 同步购买记录');
+        _emit('正在同步购买记录');
         try {
           await gateway.syncTransactions();
         } catch (_) {
-          _emit('Apple 购买记录同步未完成，请稍后重试确认');
+          _emit('购买记录同步未完成，请稍后重试确认');
           return;
         }
         await _recoverUnfinished(includeLocal: true);
       }
-      if (_message == '正在重新确认购买结果' || _message == '正在与 App Store 同步购买记录') {
-        _emit('Apple 暂无待确认交易');
+      if (_message == '正在重新确认购买结果' || _message == '正在同步购买记录') {
+        _emit('暂无待确认交易');
       }
     } finally {
       _confirming = false;

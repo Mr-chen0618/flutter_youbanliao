@@ -52,3 +52,17 @@ Figma 文件 `sZdTOBC0a94JYUYKgAJr8e` 的「设计中」页面包含两张新增
 ### 2026-12-21 金币余额与会员卡标题
 
 金币余额卡统一显示「金币余额」，会员卡统一显示「友伴聊 VIP」。本条覆盖历史沙盒标题附带「测试」的展示规则。变更仅在 `profile_shop_page.dart`，账本继续按 Production、Sandbox 和 Xcode 分区。已完成 UI 文案调整。macOS 支付与账本定向测试 35/35 通过，含两个页面读取 Sandbox 权益时的标题断言，定向静态分析和格式检查通过。未重新打包或在 iPhone 验证标题。下一步随充值修复包核对真机文案及支付流程。
+
+## 2026-12-25 Guideline 1.1.6「苹果支付」文案整改
+
+- 范围：App Store 审核反馈 Guideline 1.1.6（In-App Purchase 商品被误标为 Apple Pay）。
+- 决策与变更：移除 4 处用户可见的「苹果支付」文案及 1 处「等待苹果确认付款」文案，避免被理解为 Apple Pay；发起购买时改为静默（按钮已显示 `处理中…` 且禁用），不可用、非 iOS 与等待确认提示改为中性的购买/应用内购买表达。涉及 `lib/features/purchases/presentation/providers/apple_purchase_controller.dart` 与 `lib/features/user/presentation/pages/profile_shop_page.dart`，不涉及商品 ID、交易逻辑或数据契约。
+  - `正在连接苹果支付` → `_emit()`（不显示文字）
+  - `当前无法使用苹果支付` → `应用内购买暂不可用，请稍后重试`
+  - `苹果支付仅支持 iOS`（两处）→ `当前平台暂不支持应用内购买`
+  - `等待苹果确认付款` → `等待确认购买`
+  - 其余 `苹果商店` / `App Store` / `Apple` 提示文案也统一简化为中性文案（如 `无法查询所选套餐，请检查网络后重试`、`正在加载商品…`、`暂未获取到所选套餐…`、`交易还未同步，请重试确认` 等），同步更新 `test/apple_purchase_test.dart` 两处断言。
+- 已完成：上述源码修改；`grep` 确认 `lib/` 与 `ios/Runner/` 无残留 `Apple Pay` / `苹果支付`；在 Flutter 3.35.7 与 Flutter 3.44.0 下 `flutter test test/apple_purchase_test.dart test/local_purchase_fulfillment_test.dart` 均 39/39 通过；`dart analyze` 两文件无问题；Flutter 3.44.0（`/opt/homebrew/bin/flutter`）下 `flutter build ios --simulator --debug` 构建通过（`build/ios/iphonesimulator/Runner.app`，同时引入 SwiftPM 工程配置与依赖锁定更新）。
+- 未完成（外部人工核查）：App Store Connect 元数据（应用描述、宣传文本、截图、6 个内购商品显示名称与说明、审核备注 Review Notes）及在线《用户充值协议》文档（`https://docs.qq.com/doc/DYUtKYWJCTkZCZXdL`）需人工确认并移除任何 `Apple Pay` / 「苹果支付」字样。
+- 未验证：未做 Release 签名归档、未在真机复测文案展示、未重提审核。
+- 下一步：人工完成 App Store Connect 与在线协议核查后，重新构建上传并回复审核。
