@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/config_env.dart';
-import '../../core/network/client/dio_holder.dart';
+import '../../core/network/providers/dio_provider.dart';
 import '../app.dart';
 
 /// 运行应用
@@ -19,7 +19,7 @@ void runAppHandle(Widget startPage, ProviderContainer container) {
       ..register(CpuInfoPage())
       ..register(Console())
       ..register(Performance())
-      ..register(DioInspector(dio: DioClientHolder.instance.dio));
+      ..register(DioInspector(dio: container.read(dioProvider)));
     app = UMEWidget(icon: const FlutterLogo(), enable: true, child: app);
   }
   runApp(UncontrolledProviderScope(container: container, child: app));

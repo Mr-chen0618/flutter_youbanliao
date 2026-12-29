@@ -17,3 +17,22 @@
 
 - 在 `use_flutter_ios` 选中的 Flutter 3.44.0 下刷新依赖并运行 Debug。iPhone 14 Pro 已配对但 Flutter 一直等待连接，随后停止该次尝试。CoreDevice 列表中 iPhone 11 在线，因此对该设备执行 `flutter run --device-timeout=15 --no-pub --no-resident -d 00008030-001C593C21D2802E --dart-define-from-file=env/dev.json`。
 - iPhone 11 的构建退出码 1。Xcode 仍将真机标记为不可用并提示缺少 iOS 26.1 平台组件，未安装应用。日志 `/tmp/flutter-ios-trigger-connected.log`。恢复平台组件后可用相同 SDK 和命令重试。
+
+## 安装 iOS 26.1 组件并用 Xcode 构建 iPhone 11
+
+- 续传组件后，下载器在注册阶段报告 Code 32。随后用 `xcrun simctl list runtimes` 和 `xcrun simctl runtime list` 复查，iOS 26.1（23B86）已登记，镜像状态为 Ready。日志 `/tmp/flutter-ios-platform-install.log`。
+- 用 `xcodebuild` 对当前连接的 iPhone 11 构建 Runner Debug 成功，`xcrun devicectl device install app` 安装 `com.djhl.youbanliao` 成功。构建和安装日志分别为 `/tmp/flutter-ios-11-build.log`、`/tmp/flutter-ios-11-install.log`。
+- 启动被手机的安全检查拒绝（`/tmp/flutter-ios-11-launch.log`）。本机严格签名校验通过，描述文件未过期且包含 iPhone 11，并授权调试。待在设备上确认开发者信任提示后重试启动。
+- 后续复验：设备报告开发者模式已开启且 DDI 可用。再次执行 `xcrun devicectl device process launch` 成功（`/tmp/flutter-ios-11-launch-retry.log`），`device info processes` 确认 Runner 正在 iPhone 11 上运行（PID 6084）。先前的启动拒绝已解除；具体解除原因未验证，未执行页面或业务回归。
+
+## 启动页卡住后的 Release 复验
+
+- 冷启动上一轮 Debug 包并接入控制台，复现 `Cannot create a FlutterEngine instance in debug mode without Flutter tooling or Xcode`（`/tmp/flutter-ios11-startup-console.log`）。此前的进程存在仅说明 iOS 已启动 Runner；该 Debug 包由 `devicectl` 独立启动，未附加调试器，Flutter 引擎未启动。
+- 使用 `xcodebuild` 的 Runner Release 配置重新构建，`BUILD SUCCEEDED`。`devicectl` 覆盖安装后独立启动成功；观察 20 秒未出现原先的引擎错误，控制台观察超时结束后复查 Release Runner 进程仍在运行（PID 6208）。日志 `/tmp/flutter-ios11-release-build.log`、`/tmp/flutter-ios11-release-install.log`、`/tmp/flutter-ios11-release-console.log`。
+- 未验证：未直接看到手机屏幕，欢迎页、登录页或首页的实际显示与交互待设备确认。若 Release 仍停留在启动屏，下一步继续采集首帧和初始化日志。
+
+## 修复 Dart 启动顺序并确认界面
+
+- Release 首次替换后用户仍报告卡在启动页。本轮核对实际 Dart defines 为 `ENV=dev`、`ENABLE_UME=true`，定位到 UME 的 Dio Inspector 在 `runApp` 之前读取尚未初始化的全局 Dio。改用应用容器中的 `dioProvider` 取得实例。
+- `flutter test --no-pub test/application_startup_page_test.dart` 通过 2/2，见 `/tmp/flutter-ios11-startup-tests.log`。Xcode Release 构建成功，覆盖安装并启动成功，见 `/tmp/flutter-ios11-startup-fix-build.log` 和 `/tmp/flutter-ios11-startup-fix-install.log`。
+- 本机 LLDB 未读到首帧属性，设备画面由用户独立确认。用户报告修复版已离开启动页，进入登录页或首页。其他页面和业务未验证。

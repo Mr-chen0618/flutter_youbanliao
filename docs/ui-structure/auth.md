@@ -47,3 +47,9 @@
 ## 2026-11-17 欢迎登录和注销恢复
 
 本次用户指定锚点上方两排欢迎及手机号登录稿，已接欢迎SVGA、7325人物顶部和冷静期恢复对话框。按本次明确需求，账号注销采用7日冷静期，覆盖前文即时清理约定。完整页面与恢复数据流见 [欢迎、手机号登录及注销恢复](login-welcome-2026-11-17.md)。
+
+## 2026-12-29 开发配置首帧卡在启动页
+
+- 原因：`env/dev.json` 启用 UME。启动包装器在调用 `runApp` 前创建 Dio Inspector，原先读取全局 Dio 持有器；该持有器要到页面挂载后的初始化阶段才赋值。Dio Getter 因此提前抛出异常，启动页和重试界面都无法挂载。
+- 修复：`lib/app/bootstrap/application_runner.dart` 从应用现有的 `ProviderContainer` 读取 `dioProvider`，因此 Inspector 构建前即可取得 Dio。后续依赖初始化复用同一 Provider 实例。
+- 验证：Flutter 3.44.0 下 `flutter test --no-pub test/application_startup_page_test.dart` 通过 2 项。使用原开发配置构建 Release 并覆盖安装到 iPhone 11，用户确认已离开启动页进入登录页或首页。其他业务流程未回归。详见[真机验证](../testing/ios-device-launch-2026-12-29.md)。
