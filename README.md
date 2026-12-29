@@ -1068,6 +1068,12 @@ env/
 
 ### 运行方式
 
+项目使用 Flutter 3.44.0（Dart 3.12.0），FVM 版本由 `.fvmrc` 固定。
+使用本机的 `use_flutter_ios` 时，可用 `flutter --version` 确认版本。
+从其他 SDK 切回后，先执行 `flutter pub get`。如果接下来从 Xcode 直接启动，
+再运行 `flutter build ios --config-only --no-pub --debug --dart-define-from-file=env/dev.json`，
+让 Xcode 和 Dart 依赖解析使用同一个 SDK。
+
 开发环境：
 
 ```bash

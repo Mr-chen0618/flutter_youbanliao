@@ -107,3 +107,7 @@
 2026-12-21 [标题文案回归](apple-iap-local-2026-11-18.md#2026-12-21-标题文案回归)：两个页面以沙盒权益回归，支付与账本 35/35 通过。
 
 2026-12-21 [原生直购与初始钱包回归](apple-iap-local-2026-11-18.md#2026-12-21-原生直购与初始钱包回归)：定向 44/44，覆盖连续充值、手动同步、初始钱包和旧数据迁移。
+
+2026-12-29 [iPhone 启动排查](ios-device-launch-2026-12-29.md)：已统一 Flutter SDK，Xcode 平台组件阻塞编译及真机启动。
+
+2026-12-29 [切回 use_flutter_ios 验证](ios-device-launch-2026-12-29.md#切回-use_flutter_ios)：Flutter 3.44.0 的 iOS Debug Flutter 构建步骤通过，完整 Runner 和真机启动未验证。

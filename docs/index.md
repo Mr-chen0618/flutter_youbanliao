@@ -109,3 +109,5 @@
 2026-12-21 [原生直购与初始钱包](ui-structure/apple-iap-local-2026-11-18.md#2026-12-21-原生购买结果与钱包初始余额)：处理连续充值待确认及首次沙盒余额切换，真机沙盒仍待复测。
 
 2026-12-25 [Guideline 1.1.6「苹果支付」文案整改](ui-structure/profile-membership-coins-2026-11-17.md#2026-12-25-guideline-116苹果支付文案整改)：移除 4 处用户可见「苹果支付」文案并改用中性应用内购买提示，支付与账本定向测试 39/39 通过；App Store Connect 与在线协议待人工核查，未重新打包。
+
+2026-12-29 [Flutter 3.44.0 项目基线](ui-structure/flutter-sdk-2026-12-29.md)：包含 SDK 约束、iOS 构建验证与本机组件盘点。
