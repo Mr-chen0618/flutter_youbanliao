@@ -5,11 +5,12 @@ import '../../../../core/utils/input_validator.dart';
 import '../../../../shared/form/widgets/app_text_field.dart';
 import '../../../../shared/widgets/feedback/app_toast.dart';
 
-/// 完善资料的性别说明和退出挽留共用单按钮确认。
-Future<void> showRegistrationNotice(
+/// 性别说明只需知悉，退出提示须由用户主动确认。
+Future<bool?> showRegistrationNotice(
   BuildContext context,
-  String message,
-) => showDialog<void>(
+  String message, {
+  bool confirmExit = false,
+}) => showDialog<bool>(
   context: context,
   builder: (dialog) => Dialog(
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
@@ -24,17 +25,31 @@ Future<void> showRegistrationNotice(
             style: TextStyle(fontSize: 16.sp, color: const Color(0xFF333333)),
           ),
           SizedBox(height: 20.h),
-          SizedBox(
-            width: double.infinity,
-            height: 52.h,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFFFD152),
-                foregroundColor: Colors.black,
+          Row(
+            children: [
+              if (confirmExit) ...[
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('继续填写'),
+                  ),
+                ),
+                SizedBox(width: 8.w),
+              ],
+              Expanded(
+                child: SizedBox(
+                  height: 52.h,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFFFD152),
+                      foregroundColor: Colors.black,
+                    ),
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: Text(confirmExit ? '确认退出' : '我知道了'),
+                  ),
+                ),
               ),
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('我知道了'),
-            ),
+            ],
           ),
         ],
       ),

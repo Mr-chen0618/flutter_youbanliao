@@ -16,16 +16,19 @@ class AuthEntryPage extends StatefulWidget {
     super.key,
     required this.auth,
     required this.onSignedIn,
+    this.initiallyShowPhoneLogin = false,
   });
   final AuthRepository auth;
   final VoidCallback onSignedIn;
+  final bool initiallyShowPhoneLogin;
 
   @override
   State<AuthEntryPage> createState() => _AuthEntryPageState();
 }
 
 class _AuthEntryPageState extends State<AuthEntryPage> {
-  bool _agreed = false, _phone = false;
+  bool _agreed = false;
+  late bool _phone = widget.initiallyShowPhoneLogin;
 
   void _openPhone() {
     if (!_agreed) {

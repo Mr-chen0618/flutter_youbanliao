@@ -136,8 +136,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('返回'));
       await tester.pumpAndSettle();
-      expect(find.text('只差一步就注册成功了！退出也太可惜了'), findsOneWidget);
-      await tester.tap(find.text('我知道了'));
+      expect(find.text('只差一步就注册成功了！确定退出并返回登录吗？'), findsOneWidget);
+      await tester.tap(find.text('继续填写'));
       await tester.pumpAndSettle();
       expect(find.text('待完善昵称'), findsOneWidget);
       expect(auth.signouts, 0);

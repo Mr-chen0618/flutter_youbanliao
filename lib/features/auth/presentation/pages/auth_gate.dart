@@ -14,11 +14,20 @@ import 'auth_entry_page.dart';
 import 'registration_profile_page.dart';
 
 /// 根路由只由持久化会话决定，退出时销毁账号下的全部页面和状态。
-class AuthGate extends ConsumerWidget {
+class AuthGate extends ConsumerStatefulWidget {
   const AuthGate({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends ConsumerState<AuthGate> {
+  bool _returnToPhoneLogin = false;
+
+  void _reload() => ref.invalidate(authSessionProvider);
+
+  @override
+  Widget build(BuildContext context) {
     final session = ref.watch(authSessionProvider);
     return session.when(
       loading: () =>
@@ -26,22 +35,32 @@ class AuthGate extends ConsumerWidget {
       error: (error, stack) => Scaffold(
         body: Center(
           child: TextButton(
-            onPressed: () => ref.invalidate(authSessionProvider),
+            onPressed: _reload,
             child: const Text('账号读取失败，点击重试'),
           ),
         ),
       ),
       data: (session) {
         final auth = ref.read(authRepositoryProvider);
-        void reload() => ref.invalidate(authSessionProvider);
         if (session == null) {
-          return AuthEntryPage(auth: auth, onSignedIn: reload);
+          return AuthEntryPage(
+            auth: auth,
+            initiallyShowPhoneLogin: _returnToPhoneLogin,
+            onSignedIn: () {
+              _returnToPhoneLogin = false;
+              _reload();
+            },
+          );
         }
         if (!session.profileCompleted) {
           return RegistrationProfilePage(
             session: session,
             auth: auth,
-            onChanged: reload,
+            onChanged: _reload,
+            onExited: () {
+              _returnToPhoneLogin = true;
+              _reload();
+            },
           );
         }
         return _AccountScope(
@@ -53,7 +72,7 @@ class AuthGate extends ConsumerWidget {
           child: _AccountNavigator(
             session: session,
             auth: auth,
-            reload: reload,
+            reload: _reload,
           ),
         );
       },

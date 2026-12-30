@@ -18,10 +18,12 @@ class RegistrationProfilePage extends StatefulWidget {
     required this.session,
     required this.auth,
     required this.onChanged,
+    this.onExited,
   });
   final AuthSession session;
   final AuthRepository auth;
   final VoidCallback onChanged;
+  final VoidCallback? onExited;
   @override
   State<RegistrationProfilePage> createState() =>
       _RegistrationProfilePageState();
@@ -43,12 +45,27 @@ class _RegistrationProfilePageState extends State<RegistrationProfilePage> {
     super.dispose();
   }
 
-  /// 返回时先按设计提示继续完善，关闭弹窗保留当前填写。
+  /// 确认后清除待完善会话，由 AuthGate 返回手机登录。
   Future<void> _back() async {
-    if (_saving || _sheetOpen) return;
+    if (_saving || _picking || _sheetOpen) return;
     _sheetOpen = true;
     try {
-      await showRegistrationNotice(context, '只差一步就注册成功了！退出也太可惜了');
+      final confirmed = await showRegistrationNotice(
+        context,
+        '只差一步就注册成功了！确定退出并返回登录吗？',
+        confirmExit: true,
+      );
+      if (confirmed != true || !mounted) return;
+
+      setState(() => _saving = true);
+      try {
+        await widget.auth.signOut();
+        if (mounted) (widget.onExited ?? widget.onChanged)();
+      } catch (_) {
+        if (mounted) AppToast.show('退出失败，请重试');
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
     } finally {
       _sheetOpen = false;
     }

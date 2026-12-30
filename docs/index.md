@@ -11,7 +11,7 @@
 | 页面结构、公共组件、模块职责 | [现有 UI 索引](ui-structure/index.md) | 索引中的 auth、square、活动/用户详情及分层章节 |
 | 11-17 新版整体范围 | [新版范围与业务入口](ui-structure/iteration-2026-11-17.md) | 先读“页面与业务入口”“集成验证”，只有节点溯源时再读前面的清单 |
 | 欢迎SVGA、手机号登录及注销恢复 | [欢迎与登录实现](ui-structure/login-welcome-2026-11-17.md) | 含11-18两页背景渐隐修复；[流程验证](testing/login-deletion-2026-11-17.md)，7503恢复弹窗及7日冷静期覆盖历史即时删除约定 |
-| 登录后的完善资料及弹层 | [完善资料九稿实现](ui-structure/registration-2026-11-17.md) | [本轮验证](testing/registration-2026-11-17.md)，对应 `2937:27256` 上方整行；返回挽留覆盖旧返回登录约定 |
+| 登录后的完善资料及弹层 | [完善资料九稿实现](ui-structure/registration-2026-11-17.md) | [确认退出返回手机号登录](ui-structure/registration-2026-11-17.md#2026-12-30-确认退出注册返回手机号登录)；[设计历史验证](testing/registration-2026-11-17.md) |
 | 个人中心、编辑资料、关系 | [个人中心迭代](ui-structure/profile-iteration-2026-11-17.md) | 11-18恢复活动信誉分入口并修正客服上传卡；历史字段约定见 [第三轮字段整改](ui-structure/profile-edit-round3.md) |
 | 会员中心、金币充值 | [页面实现记录](ui-structure/profile-membership-coins-2026-11-17.md) | [本机支付实现](ui-structure/apple-iap-local-2026-11-18.md)、[本轮验证及沙盒步骤](testing/apple-iap-local-2026-11-18.md)；已改用本机验证发放，真实沙盒未验，正式协议待接 |
 | 苹果支付后端接入 | [后端交接与建议接口](data/apple-iap-backend-contract.md) | 商品、Apple 配置、三个 App 接口、通知、验单幂等及联调清单；后端尚未实现 |
