@@ -12,6 +12,7 @@ final homeProvider = NotifierProvider<HomeNotifier, HomeState>(
 );
 
 class HomeNotifier extends Notifier<HomeState> {
+  static const _newcomerSampleSize = 6;
   int _request = 0;
 
   @override
@@ -33,14 +34,23 @@ class HomeNotifier extends Notifier<HomeState> {
       if (result.hasError && state.feed.hasValue) {
         AppToast.showError(result.error!);
       } else {
-        state = state.copyWith(feed: result);
+        // 仅在首页数据更新后重抽，切换 Tab 或重建页面时保留顺序。
+        final shuffled = [...?result.asData?.value.companions]..shuffle();
+        state = state.copyWith(
+          feed: result,
+          newcomerSample: List.unmodifiable(shuffled.take(_newcomerSampleSize)),
+        );
       }
     }
   }
 
   Future<void> changeCity(String city) async {
     if (city == state.city) return;
-    state = state.copyWith(city: city, feed: const AsyncLoading());
+    state = state.copyWith(
+      city: city,
+      feed: const AsyncLoading(),
+      newcomerSample: const [],
+    );
     await loadHome();
   }
 

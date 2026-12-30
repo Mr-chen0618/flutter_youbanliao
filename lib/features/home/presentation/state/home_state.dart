@@ -9,22 +9,21 @@ class HomeState {
     this.kind = HomeFeedKindEnum.recommended,
     this.query = '',
     this.feed = const AsyncLoading(),
+    this.newcomerSample = const [],
   });
 
   final String city;
   final HomeFeedKindEnum kind;
   final String query;
   final AsyncValue<HomeModel> feed;
+  final List<HomeCompanionModel> newcomerSample;
 
-  List<HomeCompanionModel> get visibleCompanions =>
-      feed.value?.companions
-          .where(
-            (person) =>
-                (kind != HomeFeedKindEnum.newcomers || person.isNewcomer) &&
-                _matches(person.name),
-          )
-          .toList() ??
-      [];
+  List<HomeCompanionModel> get visibleCompanions {
+    final people = kind == HomeFeedKindEnum.newcomers
+        ? newcomerSample
+        : feed.value?.companions ?? const <HomeCompanionModel>[];
+    return people.where((person) => _matches(person.name)).toList();
+  }
 
   List<HomeActivityModel> get visibleActivities =>
       feed.value?.activities.where((event) => _matches(event.title)).toList() ??
@@ -38,10 +37,12 @@ class HomeState {
     HomeFeedKindEnum? kind,
     String? query,
     AsyncValue<HomeModel>? feed,
+    List<HomeCompanionModel>? newcomerSample,
   }) => HomeState(
     city: city ?? this.city,
     kind: kind ?? this.kind,
     query: query ?? this.query,
     feed: feed ?? this.feed,
+    newcomerSample: newcomerSample ?? this.newcomerSample,
   );
 }

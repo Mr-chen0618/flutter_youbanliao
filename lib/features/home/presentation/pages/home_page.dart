@@ -69,7 +69,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final model = ref.read(homeProvider.notifier);
     final feed = state.feed.value;
     final activities = state.kind == HomeFeedKindEnum.activities;
-    final grid = state.kind == HomeFeedKindEnum.companions;
+    final grid = state.kind == HomeFeedKindEnum.newcomers;
     final companions = state.visibleCompanions;
     final events = state.visibleActivities;
     final empty = activities ? events.isEmpty : companions.isEmpty;

@@ -31,6 +31,7 @@ class _HomeFeedSwitchWidgetState extends State<HomeFeedSwitchWidget> {
               selected: widget.selected == kind,
               button: true,
               child: AppTapArea(
+                enableThrottle: false,
                 onTap: () => widget.onChanged(kind),
                 child: FeedTabLabel(
                   label: kind.label,

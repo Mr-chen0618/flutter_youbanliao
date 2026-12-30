@@ -1,6 +1,5 @@
 enum HomeFeedKindEnum {
   recommended('recommended', '推荐'),
-  companions('companions', '友伴'),
   newcomers('newcomers', '新人'),
   activities('activities', '活动');
 

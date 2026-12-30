@@ -14,6 +14,7 @@ import 'package:flutter_app_framework/features/messages/presentation/pages/call_
 import 'package:flutter_app_framework/features/messages/data/messages_repository.dart';
 import 'package:flutter_app_framework/features/messages/presentation/providers/messages_provider.dart';
 import 'package:flutter_app_framework/features/home/presentation/pages/home_page.dart';
+import 'package:flutter_app_framework/features/home/presentation/providers/home_provider.dart';
 import 'package:flutter_app_framework/features/home/presentation/widgets/home_activity_card_widget.dart';
 import 'package:flutter_app_framework/features/home/presentation/widgets/home_companion_item_widget.dart';
 import 'package:flutter_app_framework/features/square/presentation/pages/square_detail_page.dart';
@@ -127,17 +128,23 @@ void main() {
       expect(find.text('首页'), findsOneWidget);
       expect(find.text('推荐'), findsOneWidget);
       expect(find.byType(SliverGrid), findsNothing);
-      await tester.tap(find.text('友伴'));
+      expect(find.text('友伴'), findsNothing);
+      await tester.tap(find.text('新人'));
       await tester.pumpAndSettle();
       final grid = find.descendant(
         of: find.byType(HomePage),
         matching: find.byType(SliverGrid),
       );
       expect(grid, findsOneWidget);
-      final gridPeer = find.descendant(of: grid, matching: find.text('海盐芝士'));
+      final gridCards = find.descendant(
+        of: grid,
+        matching: find.byType(HomeCompanionItemWidget),
+      );
+      final gridPeer = gridCards.at(0);
       expect(gridPeer.hitTestable(), findsOneWidget);
-      final nextPeer = find.descendant(of: grid, matching: find.text('小满同学'));
+      final nextPeer = gridCards.at(1);
       expect(nextPeer.hitTestable(), findsOneWidget);
+      final peer = tester.widget<HomeCompanionItemWidget>(gridPeer).person;
       final firstPosition = tester.getTopLeft(gridPeer);
       final nextPosition = tester.getTopLeft(nextPeer);
       expect(nextPosition.dx, greaterThan(firstPosition.dx));
@@ -146,16 +153,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<UserDetailPage>(find.byType(UserDetailPage)).userId,
-        'U002',
+        peer.id,
       );
       await tester.tap(find.byTooltip('返回').hitTestable().first);
       await tester.pumpAndSettle();
       expect(grid, findsOneWidget);
-      await tester.tap(find.text('新人'));
-      await tester.pumpAndSettle();
-      expect(find.text('暂无新人'), findsOneWidget);
-      expect(find.text('海盐芝士'), findsNothing);
-      expect(find.text('小满同学'), findsNothing);
       await tester.tap(find.text('推荐'));
       await tester.pumpAndSettle();
       expect(grid, findsNothing);
@@ -177,36 +179,31 @@ void main() {
     });
   }
 
-  testWidgets('newcomers show only explicitly marked catalog users', (
+  testWidgets('newcomers sample six recommended users and keep their order', (
     tester,
   ) async {
-    final store = (await tester.runAsync(WidgetMockJsonStore.load))!;
-    await store.update(
-      'home/catalog',
-      (data) => data as Map<String, dynamic>,
-      (catalog) => {
-        ...catalog,
-        'companions': [
-          for (final person in (catalog['companions'] as List).cast<Map>())
-            {...person, if (person['id'] == 'U002') 'isNewcomer': true},
-        ],
-      },
-    );
-    await openHome(tester, HomeMockScenarioEnum.success, mockStore: store);
+    await openHome(tester, HomeMockScenarioEnum.success);
     await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomePage)),
+    );
+    List<String> visibleIds() => container
+        .read(homeProvider)
+        .visibleCompanions
+        .map((person) => person.id)
+        .toList();
+    final recommended = visibleIds();
     await tester.tap(find.text('新人'));
     await tester.pumpAndSettle();
-    expect(find.text('海盐芝士').hitTestable(), findsOneWidget);
-    expect(find.text('小满同学'), findsNothing);
-    await tester.tap(find.text('海盐芝士').hitTestable());
+    final sampled = visibleIds();
+    expect(sampled.toSet(), hasLength(6));
+    expect(recommended, containsAll(sampled));
+    await tester.tap(find.text('推荐'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<UserDetailPage>(find.byType(UserDetailPage)).userId,
-      'U002',
-    );
-    await tester.tap(find.byTooltip('返回').hitTestable().first);
+    expect(visibleIds(), recommended);
+    await tester.tap(find.text('新人'));
     await tester.pumpAndSettle();
-    expect(find.text('新人').hitTestable(), findsOneWidget);
+    expect(visibleIds(), sampled);
     expect(tester.takeException(), isNull);
   });
 
@@ -640,6 +637,9 @@ void main() {
     await openHome(tester, HomeMockScenarioEnum.empty);
     await tester.pumpAndSettle();
     expect(find.text('暂无友伴'), findsOneWidget);
+    await tester.tap(find.text('新人'));
+    await tester.pumpAndSettle();
+    expect(find.text('暂无新人'), findsOneWidget);
   });
 
   testWidgets('failure can be retried, activity and category are interactive', (

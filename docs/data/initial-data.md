@@ -98,3 +98,7 @@ HomeActivityModel/HomeCompanionModel新增可选布尔isVip（缺失默认false�
 - `HomeActivityModel` 可读取 `eventTime`。本机活动发布已保存该字段，为 ISO 8601 格式的活动开始时间。旧目录只有 `time` 时继续按发布时间展示，无需数据迁移。当前没有结束时间字段。
 
 页面及验证见 [1.0.3 首页和他人主页](../ui-structure/figma-1.0.3-home-profile-2026-12-30.md)。
+
+### 2026-12-30 新人改为推荐目录抽样
+
+覆盖上述新人筛选规则。新人使用当前城市的推荐列表，加载或刷新成功后随机打乱并最多取 6 人。兼容原 `isNewcomer` 字段及旧数据，新人列表从推荐数据派生，无需修改种子或迁移存量快照。[实现记录](../ui-structure/figma-1.0.3-home-profile-2026-12-30.md#2026-12-30-首页移除友伴新人改为双列)
