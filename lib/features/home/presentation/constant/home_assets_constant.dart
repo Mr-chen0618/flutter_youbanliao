@@ -9,6 +9,8 @@ abstract final class HomeAssets {
   static const cityDropdownIcon = 'assets/home/home_city_dropdown_icon.png';
   static const companionVerifiedIcon =
       'assets/home/home_companion_verified_icon.png';
+  static const gridVerifiedIcon = 'assets/home/home_grid_verified_icon.svg';
+  static const greetingIcon = 'assets/home/home_greeting_icon.svg';
   static const brandForegroundIcon =
       'assets/home/home_brand_foreground_icon.png';
   static const brandBackgroundIcon =

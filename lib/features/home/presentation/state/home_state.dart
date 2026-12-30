@@ -6,7 +6,7 @@ import '../enum/home_feed_kind_enum.dart';
 class HomeState {
   const HomeState({
     this.city = '深圳',
-    this.kind = HomeFeedKindEnum.companions,
+    this.kind = HomeFeedKindEnum.recommended,
     this.query = '',
     this.feed = const AsyncLoading(),
   });
@@ -18,7 +18,11 @@ class HomeState {
 
   List<HomeCompanionModel> get visibleCompanions =>
       feed.value?.companions
-          .where((person) => _matches(person.name))
+          .where(
+            (person) =>
+                (kind != HomeFeedKindEnum.newcomers || person.isNewcomer) &&
+                _matches(person.name),
+          )
           .toList() ??
       [];
 

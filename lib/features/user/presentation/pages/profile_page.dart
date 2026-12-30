@@ -48,7 +48,7 @@ class ProfilePage extends ConsumerWidget {
         expiresAt.isAfter(DateTime.now());
     final following =
         ref.watch(followedActivityPublisherIdsProvider).value?.length ?? 0;
-    return ColoredBox(
+    return Material(
       color: Colors.white,
       child: Stack(
         fit: StackFit.expand,

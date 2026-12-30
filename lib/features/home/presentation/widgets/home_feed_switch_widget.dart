@@ -26,22 +26,20 @@ class _HomeFeedSwitchWidgetState extends State<HomeFeedSwitchWidget> {
       padding: EdgeInsets.symmetric(horizontal: 16.w),
       child: Row(
         children: [
-          for (final kind in const [
-            HomeFeedKindEnum.companions,
-            HomeFeedKindEnum.activities,
-          ]) ...[
+          for (final kind in HomeFeedKindEnum.values) ...[
             Semantics(
               selected: widget.selected == kind,
               button: true,
               child: AppTapArea(
                 onTap: () => widget.onChanged(kind),
                 child: FeedTabLabel(
-                  label: kind == HomeFeedKindEnum.activities ? '活动' : '友伴',
+                  label: kind.label,
                   selected: widget.selected == kind,
                 ),
               ),
             ),
-            SizedBox(width: widget.selected == kind ? 20.w : 14.w),
+            if (kind != HomeFeedKindEnum.values.last)
+              SizedBox(width: widget.selected == kind ? 22.w : 12.w),
           ],
         ],
       ),

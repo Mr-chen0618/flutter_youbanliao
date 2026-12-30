@@ -5,6 +5,7 @@ class HomeActivityModel {
     required this.title,
     required this.description,
     required this.time,
+    this.eventTime,
     required this.location,
     required this.image,
     required this.categoryId,
@@ -15,6 +16,7 @@ class HomeActivityModel {
   final String title;
   final String description;
   final String time;
+  final DateTime? eventTime;
   final String location;
   final String image;
   final String categoryId;
@@ -26,6 +28,7 @@ class HomeActivityModel {
         title: json['title'] as String,
         description: json['description'] as String,
         time: json['time'] as String,
+        eventTime: DateTime.tryParse(json['eventTime'] as String? ?? ''),
         location: json['location'] as String,
         image: json['image'] as String,
         categoryId: json['categoryId'] as String,
@@ -37,6 +40,7 @@ class HomeActivityModel {
     'title': title,
     'description': description,
     'time': time,
+    if (eventTime != null) 'eventTime': eventTime!.toIso8601String(),
     'location': location,
     'image': image,
     'categoryId': categoryId,

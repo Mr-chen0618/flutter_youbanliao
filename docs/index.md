@@ -111,3 +111,7 @@
 2026-12-25 [Guideline 1.1.6「苹果支付」文案整改](ui-structure/profile-membership-coins-2026-11-17.md#2026-12-25-guideline-116苹果支付文案整改)：移除 4 处用户可见「苹果支付」文案并改用中性应用内购买提示，支付与账本定向测试 39/39 通过；App Store Connect 与在线协议待人工核查，未重新打包。
 
 2026-12-29 [Flutter 3.44.0 项目基线](ui-structure/flutter-sdk-2026-12-29.md)：包含 SDK 约束、iOS 构建验证与本机组件盘点。
+
+2026-12-29 [Figma 1.2.1 页面差异清单](ui-structure/figma-1.2.1-audit-2026-12-29.md)记录 `5171:28113` 的四张画板、当前源码差异和验证结果。
+
+2026-12-30 [1.0.3 首页和他人主页](ui-structure/figma-1.0.3-home-profile-2026-12-30.md)记录 `temp/1.0.3` 的页面实现、分支迭代约定和验证结果。

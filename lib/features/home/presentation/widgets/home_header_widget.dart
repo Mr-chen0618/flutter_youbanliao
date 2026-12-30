@@ -67,7 +67,7 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
             child: AppTapArea(
               onTap: widget.onSearch,
               child: Container(
-                height: 40.h,
+                height: 36.h,
                 padding: EdgeInsets.symmetric(horizontal: 12.w),
                 decoration: BoxDecoration(
                   color: const Color(0xCCFFFFFF),
@@ -80,7 +80,7 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
                     SizedBox(width: 4.w),
                     Expanded(
                       child: homeText(
-                        widget.query.isEmpty ? '搜索活动、用户' : widget.query,
+                        widget.query.isEmpty ? '搜索用户' : widget.query,
                         15,
                         color: widget.query.isEmpty
                             ? const Color(0xFFCCCCCC)

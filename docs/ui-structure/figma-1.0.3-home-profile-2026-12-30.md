@@ -1,0 +1,23 @@
+# 2026-12-30 1.0.3 首页和他人主页
+
+本轮从 `master` 的 `8f2486b` 创建本地分支 `temp/1.0.3`，实现 [1.2.1 差异清单](figma-1.2.1-audit-2026-12-29.md) 中的首页、他人主页。画板属于同一 Figma 区段，其中两个首页设计都选中了「推荐」。本轮将横排放在「推荐」，双列放在「友伴」，「新人」也使用横排，现有活动保留独立 Tab。分支名为迭代标识，应用包版本仍为仓库原配置。
+
+## 数据和交互约定
+
+- 推荐与友伴复用现有目录及城市筛选。新人按目录提供的 `isNewcomer` 标记筛选，当前种子无该数据。搜索页仍支持活动和用户。
+- 他人主页默认「资料」，活动 Tab 展示约玩和发布活动，并保留直接邀约入口。活动卡读取真实 `eventTime` 时展示开始时间，只有旧 `time` 时沿用发布时间。[数据兼容说明](../data/initial-data.md#2026-12-30-首页新人和活动时间)
+- 两种他人主页状态都继续采用 12 月 15 日提审整改后的「打招呼」和视频拨打门槛。本人主页继续提供原编辑入口。[12-15 审核整改](../testing/app-review-21-12-2026-12-15.md)
+- `ProfilePage` 用同色 `Material` 承载列表绘制，修复 Flutter 3.44 中四栏壳提前挂载「我的」时触发的 `ListTile` 断言。修复后、新页面实现合入前，旧首页测试 15/15 通过。共用卡片在背景上方为内容提供透明 `Material`，使设置、编辑资料和发布动态等页面的 `ListTile` 反馈可见。
+
+## 已实现
+
+- 首页四 Tab、新搜索提示、横向分类胶囊、推荐横排和友伴双列。新版卡片继续使用账号目录里的照片及认证、在线状态，接入 Figma 挥手与双列认证图标。分类页与搜索结果仍用现有用户卡片。入口见 [HomePage](../../lib/features/home/presentation/pages/home_page.dart)，卡片见 [HomeDiscoveryRowCard 与 HomeDiscoveryGridCard](../../lib/features/home/presentation/widgets/home_discovery_card_widget.dart)。
+- 他人主页分为资料和活动。资料态展示基本资料、兴趣和动态，动态卡补充作者信息，图片下显示实际发布时间，操作依次为更多、点赞、评论。活动态复用轮播、发布列表和邀约入口。入口见 [UserDetailPage](../../lib/features/user/presentation/pages/user_detail_page.dart)，切换见 [PeerProfileSectionTabs](../../lib/features/user/presentation/widgets/peer_profile_section_tabs.dart)。
+
+## 测试与剩余事项
+
+[独立回归](../testing/figma-1.2.1-regression-2026-12-30.md)全量 163 项通过、5 项失败。相同 5 项在隔离的基线加 Material 兼容修复上复现，本次首页和他人主页专项用例均通过。Flutter 3.44.0 下 `flutter analyze --no-pub --no-fatal-infos lib test` 通过，27 条 info，零 error、warning。变更 Dart 文件格式和 `git diff --check` 通过。Xcode 26.1.1 下 `flutter build ios --simulator --debug --no-pub --dart-define-from-file=env/dev.json` 通过，产物为 `build/ios/iphonesimulator/Runner.app`。
+
+[独立回归记录](../testing/figma-1.2.1-regression-2026-12-30.md)跟踪入口、三种测试尺寸、新人兼容、资料和活动切换、动态、活动时间和既有通讯门槛。本轮仍需真实目录提供新人标记及活动结束时间。约玩副标题、动态相对时间均依赖实际分组和时间数据，现有种子缺少这些字段时跳过对应内容。
+
+iPhone 17（iOS 26.1）独立模拟器安装及启动至欢迎页通过。登录后的原生视觉和真机验收待执行，后续按回归报告的设备用例核对。[启动截图](../testing/figma-1.2.1-regression-2026-12-30/ios-simulator-launch.png)

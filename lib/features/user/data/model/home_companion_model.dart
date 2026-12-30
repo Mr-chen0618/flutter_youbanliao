@@ -15,6 +15,7 @@ class HomeCompanionModel {
     required List<String> interests,
     required List<String> categoryIds,
     this.isInvited = false,
+    this.isNewcomer = false,
     this.gender,
   }) : photos = List.unmodifiable(photos),
        interests = List.unmodifiable(interests),
@@ -35,6 +36,7 @@ class HomeCompanionModel {
   final List<String> interests;
   final List<String> categoryIds;
   final bool isInvited;
+  final bool isNewcomer;
   final String? gender;
   factory HomeCompanionModel.fromJson(Map<String, dynamic> json) =>
       HomeCompanionModel(
@@ -53,6 +55,7 @@ class HomeCompanionModel {
         interests: (json['interests'] as List<dynamic>).cast<String>(),
         categoryIds: (json['categoryIds'] as List<dynamic>).cast<String>(),
         isInvited: json['isInvited'] as bool? ?? false,
+        isNewcomer: json['isNewcomer'] as bool? ?? false,
         gender: json['gender'] as String?,
       );
   Map<String, dynamic> toJson() => {
@@ -71,6 +74,7 @@ class HomeCompanionModel {
     'interests': interests.toList(),
     'categoryIds': categoryIds.toList(),
     'isInvited': isInvited,
+    if (isNewcomer) 'isNewcomer': true,
     'gender': gender,
   };
   HomeCompanionModel copyWith({bool? isInvited}) => HomeCompanionModel(
@@ -89,6 +93,7 @@ class HomeCompanionModel {
     interests: interests,
     categoryIds: categoryIds,
     isInvited: isInvited ?? this.isInvited,
+    isNewcomer: isNewcomer,
     gender: gender,
   );
 }

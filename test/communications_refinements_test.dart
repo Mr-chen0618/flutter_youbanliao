@@ -108,13 +108,13 @@ void main() {
       await tester.tap(find.text('海盐芝士').hitTestable().first);
       await tester.pumpAndSettle();
       expect(find.byType(UserDetailPage), findsOneWidget);
-      expect(find.textContaining('ID: U002'), findsOneWidget);
+      expect(find.text('ID U002'), findsOneWidget);
       await tester.tap(find.byTooltip('返回').hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.text('查看主页'));
       await tester.pumpAndSettle();
       expect(find.byType(UserDetailPage), findsOneWidget);
-      expect(find.textContaining('ID: U002'), findsOneWidget);
+      expect(find.text('ID U002'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

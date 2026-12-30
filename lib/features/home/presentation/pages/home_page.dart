@@ -53,14 +53,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (context.mounted && city != null) await model.changeCity(city);
   }
 
-  Future<void> _search(
-    BuildContext context,
-    String query,
-    HomeNotifier model,
-  ) async {
-    await AppNavigator.push(context, page: SearchPage(initial: query));
-  }
-
   Future<void> _publish(BuildContext context, HomeNotifier model) async {
     final published = await AppNavigator.push<bool>(
       context,
@@ -77,6 +69,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final model = ref.read(homeProvider.notifier);
     final feed = state.feed.value;
     final activities = state.kind == HomeFeedKindEnum.activities;
+    final grid = state.kind == HomeFeedKindEnum.companions;
     final companions = state.visibleCompanions;
     final events = state.visibleActivities;
     final empty = activities ? events.isEmpty : companions.isEmpty;
@@ -102,7 +95,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                     city: state.city,
                     query: state.query,
                     onCity: () => _pickCity(context, model),
-                    onSearch: () => _search(context, state.query, model),
+                    onSearch: () => AppNavigator.push(
+                      context,
+                      page: SearchPage(initial: state.query),
+                    ),
                   ),
                 ),
                 if (feed != null)
@@ -150,7 +146,29 @@ class _HomePageState extends ConsumerState<HomePage> {
                     hasScrollBody: false,
                     child: Center(
                       child: AppEmptyState(
-                        message: activities ? '暂无活动' : '暂无友伴',
+                        message: switch (state.kind) {
+                          HomeFeedKindEnum.activities => '暂无活动',
+                          HomeFeedKindEnum.newcomers => '暂无新人',
+                          _ => '暂无友伴',
+                        },
+                      ),
+                    ),
+                  )
+                else if (grid)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(10.w, 4.h, 11.w, 12.h),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 8.w,
+                        mainAxisSpacing: 8.w,
+                        mainAxisExtent: 228.w,
+                      ),
+                      itemCount: companions.length,
+                      itemBuilder: (context, index) => HomeCompanionItemWidget(
+                        key: ValueKey(companions[index].id),
+                        person: companions[index],
+                        layout: HomeCompanionLayout.discoveryGrid,
                       ),
                     ),
                   )
@@ -158,7 +176,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
                       12.w,
-                      8.h,
+                      activities ? 8.h : 6.h,
                       12.w,
                       activities ? 62.h : 12.h,
                     ),
@@ -179,6 +197,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             : HomeCompanionItemWidget(
                                 key: ValueKey(companions[index].id),
                                 person: companions[index],
+                                layout: HomeCompanionLayout.discoveryRow,
                               ),
                       ),
                     ),

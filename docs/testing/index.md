@@ -111,3 +111,5 @@
 2026-12-29 [iPhone 启动排查](ios-device-launch-2026-12-29.md)：已统一 Flutter SDK，Xcode 平台组件阻塞编译及真机启动。
 
 2026-12-29 [切回 use_flutter_ios 验证](ios-device-launch-2026-12-29.md#切回-use_flutter_ios)：Flutter 3.44.0 的 iOS Debug Flutter 构建步骤通过，完整 Runner 和真机启动未验证。
+
+2026-12-30 [Figma 1.2.1 独立回归](figma-1.2.1-regression-2026-12-30.md)覆盖首页三种尺寸、他人主页双态及已有招呼和通话限制。全量 163 通过、5 失败，失败与隔离基线一致，详见执行证据。

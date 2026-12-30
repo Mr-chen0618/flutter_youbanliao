@@ -3,6 +3,7 @@ import 'package:flutter_app_framework/features/teen/presentation/teen_mode_provi
 import 'package:flutter_app_framework/core/storage/mock_json_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app_framework/app/di/home_dependencies.dart';
+import 'package:flutter_app_framework/app/navigation/app_navigator.dart';
 import 'package:flutter_app_framework/app/navigation/main_tab_shell.dart';
 import 'package:flutter_app_framework/features/home/data/enum/home_mock_scenario_enum.dart';
 import 'package:flutter_app_framework/features/home/data/mock/home_mock_server.dart';
@@ -13,6 +14,9 @@ import 'package:flutter_app_framework/features/messages/presentation/pages/call_
 import 'package:flutter_app_framework/features/messages/data/messages_repository.dart';
 import 'package:flutter_app_framework/features/messages/presentation/providers/messages_provider.dart';
 import 'package:flutter_app_framework/features/home/presentation/pages/home_page.dart';
+import 'package:flutter_app_framework/features/home/presentation/widgets/home_activity_card_widget.dart';
+import 'package:flutter_app_framework/features/home/presentation/widgets/home_companion_item_widget.dart';
+import 'package:flutter_app_framework/features/square/presentation/pages/square_detail_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,8 +27,9 @@ Future<void> openHome(
   HomeMockScenarioEnum scenario, {
   CallRingback? ringback,
   TeenModeController? teen,
+  WidgetMockJsonStore? mockStore,
 }) async {
-  final store = (await tester.runAsync(WidgetMockJsonStore.load))!;
+  final store = mockStore ?? (await tester.runAsync(WidgetMockJsonStore.load))!;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -42,6 +47,9 @@ Future<void> openHome(
 }
 
 void main() {
+  // Each widget scenario mounts its own Navigator, while the observer is static.
+  setUp(RouteObserverService.pageStack.clear);
+
   void addReply(BuildContext context) {
     final messages = ProviderScope.containerOf(
       context,
@@ -117,6 +125,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('海盐芝士'), findsOneWidget);
       expect(find.text('首页'), findsOneWidget);
+      expect(find.text('推荐'), findsOneWidget);
+      expect(find.byType(SliverGrid), findsNothing);
+      await tester.tap(find.text('友伴'));
+      await tester.pumpAndSettle();
+      final grid = find.descendant(
+        of: find.byType(HomePage),
+        matching: find.byType(SliverGrid),
+      );
+      expect(grid, findsOneWidget);
+      final gridPeer = find.descendant(of: grid, matching: find.text('海盐芝士'));
+      expect(gridPeer.hitTestable(), findsOneWidget);
+      final nextPeer = find.descendant(of: grid, matching: find.text('小满同学'));
+      expect(nextPeer.hitTestable(), findsOneWidget);
+      final firstPosition = tester.getTopLeft(gridPeer);
+      final nextPosition = tester.getTopLeft(nextPeer);
+      expect(nextPosition.dx, greaterThan(firstPosition.dx));
+      expect(nextPosition.dy, closeTo(firstPosition.dy, 1));
+      await tester.tap(gridPeer);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<UserDetailPage>(find.byType(UserDetailPage)).userId,
+        'U002',
+      );
+      await tester.tap(find.byTooltip('返回').hitTestable().first);
+      await tester.pumpAndSettle();
+      expect(grid, findsOneWidget);
+      await tester.tap(find.text('新人'));
+      await tester.pumpAndSettle();
+      expect(find.text('暂无新人'), findsOneWidget);
+      expect(find.text('海盐芝士'), findsNothing);
+      expect(find.text('小满同学'), findsNothing);
+      await tester.tap(find.text('推荐'));
+      await tester.pumpAndSettle();
+      expect(grid, findsNothing);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
       await tester.pumpAndSettle();
       expect(find.text('小满同学').hitTestable(), findsOneWidget);
@@ -134,6 +176,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('newcomers show only explicitly marked catalog users', (
+    tester,
+  ) async {
+    final store = (await tester.runAsync(WidgetMockJsonStore.load))!;
+    await store.update(
+      'home/catalog',
+      (data) => data as Map<String, dynamic>,
+      (catalog) => {
+        ...catalog,
+        'companions': [
+          for (final person in (catalog['companions'] as List).cast<Map>())
+            {...person, if (person['id'] == 'U002') 'isNewcomer': true},
+        ],
+      },
+    );
+    await openHome(tester, HomeMockScenarioEnum.success, mockStore: store);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新人'));
+    await tester.pumpAndSettle();
+    expect(find.text('海盐芝士').hitTestable(), findsOneWidget);
+    expect(find.text('小满同学'), findsNothing);
+    await tester.tap(find.text('海盐芝士').hitTestable());
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<UserDetailPage>(find.byType(UserDetailPage)).userId,
+      'U002',
+    );
+    await tester.tap(find.byTooltip('返回').hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.text('新人').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('home greets the selected peer and opens publish page', (
     tester,
@@ -215,13 +290,41 @@ void main() {
     tester.view.physicalSize = const Size(375, 812);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await openHome(tester, HomeMockScenarioEnum.success);
+    final store = (await tester.runAsync(WidgetMockJsonStore.load))!;
+    await store.update(
+      'home/catalog',
+      (data) => data as Map<String, dynamic>,
+      (catalog) => {
+        ...catalog,
+        'activities': [
+          for (final activity in (catalog['activities'] as List).cast<Map>())
+            {
+              ...activity,
+              if (activity['id'] == 'A002') 'eventTime': '2027-01-01T17:30:00',
+            },
+        ],
+      },
+    );
+    await openHome(tester, HomeMockScenarioEnum.success, mockStore: store);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('海盐芝士'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ID: U002'), findsOneWidget);
-    expect(find.text('直接邀约'), findsOneWidget);
+    expect(find.textContaining('U002'), findsOneWidget);
+    expect(find.text('基本资料'), findsOneWidget);
+    expect(find.text('直接邀约'), findsNothing);
+    expect(find.text('发布的活动'), findsNothing);
+
+    await tester.tap(find.text('活动').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('基本资料'), findsNothing);
+    expect(find.text('发布的活动'), findsOneWidget);
+    final context = tester.element(find.byType(UserDetailPage));
+    final scheduled = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(const TimeOfDay(hour: 17, minute: 30));
+    expect(find.textContaining(scheduled), findsOneWidget);
+    expect(find.textContaining('发布时间'), findsOneWidget);
 
     final activity = find.text('潮汕牛肉火锅');
     await tester.scrollUntilVisible(
@@ -240,8 +343,90 @@ void main() {
     expect(find.text('发布人：海盐芝士'), findsOneWidget);
     await tester.tap(find.byTooltip('返回').hitTestable().first);
     await tester.pumpAndSettle();
+    expect(find.text('发布的活动'), findsOneWidget);
+    expect(find.text('基本资料'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('直接邀约'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(UserDetailPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('直接邀约').hitTestable(), findsOneWidget);
     await tester.tap(find.byTooltip('返回').hitTestable().first);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('visitor profile opens the public post on the profile tab', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await openHome(tester, HomeMockScenarioEnum.success);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('海盐芝士').hitTestable());
+    await tester.pumpAndSettle();
+
+    final post = find.textContaining('东门边走边吃路线已整理好');
+    await tester.scrollUntilVisible(
+      post,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(UserDetailPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await Scrollable.ensureVisible(tester.element(post), alignment: 0.4);
+    await tester.pumpAndSettle();
+    await tester.tap(post.hitTestable());
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SquareDetailPage>(find.byType(SquareDetailPage)).postId,
+      'D002',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home search still resolves users and activities', (
+    tester,
+  ) async {
+    await openHome(tester, HomeMockScenarioEnum.success);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('搜索用户'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    await tester.enterText(field, '海盐芝士');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(
+      find
+          .descendant(
+            of: find.byType(HomeCompanionItemWidget),
+            matching: find.text('海盐芝士'),
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
+    await tester.enterText(field, '海鲜大排档');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(
+      find
+          .descendant(
+            of: find.byType(HomeActivityCardWidget),
+            matching: find.text('海鲜大排档'),
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -470,7 +655,7 @@ void main() {
     await tester.tap(find.text('活动'));
     await tester.pumpAndSettle();
     expect(find.text('海鲜大排档'), findsWidgets);
-    await tester.tap(find.text('户外搭子'));
+    await tester.tap(find.text('户外'));
     await tester.pumpAndSettle();
     expect(find.text('海鲜大排档'), findsNothing);
     expect(find.text('找搭子'), findsOneWidget);

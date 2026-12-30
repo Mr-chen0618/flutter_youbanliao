@@ -1,0 +1,52 @@
+2026-12-30 | macOS | Flutter 3.44.0 / Dart 3.12.0
+Project: temp/1.0.3 based on 8f2486b
+Command: /opt/homebrew/share/flutter/bin/flutter test --no-pub --reporter expanded
+Exit code: 1 for each suite due to the five listed failures below.
+Evidence extracted from the actual test logs. Original full logs were retained under /tmp.
+
+Baseline 8f2486b plus two Material fixes in isolated archive
+00:49 +160 -5: Some tests failed.
+ListTile background assertion count: 0
+main_tabs_mock_test.dart: greetings reach the inbox and sent messages update the preview
+main_tabs_mock_test.dart: new posts are visible under my posts
+automatic_sign_in_test.dart: automatic claim survives restart, isolates accounts and skips checked days
+growth_entry_widget_test.dart: my profile sign in grants once and remains checked on reentry
+account_deletion_growth_audit_test.dart: expired deletion removes account growth and uploaded video reference
+
+Integrated temp/1.0.3 worktree
+01:01 +163 -5: Some tests failed.
+ListTile background assertion count: 0
+main_tabs_mock_test.dart: greetings reach the inbox and sent messages update the preview
+main_tabs_mock_test.dart: new posts are visible under my posts
+automatic_sign_in_test.dart: automatic claim survives restart, isolates accounts and skips checked days
+growth_entry_widget_test.dart: my profile sign in grants once and remains checked on reentry
+account_deletion_growth_audit_test.dart: expired deletion removes account growth and uploaded video reference
+
+Failure cases match between the isolated baseline and integrated runs.
+Source file SHA-256 at integrated run handoff:
+a0bcbae1f90acb2be5e41d39e19dfb0d2f682a7a50a8acaaab844b01ef384355  assets/home/home_greeting_icon.svg
+b71a56e389529956550e008a3c8ea0f0eaf5ee3a58c8476af0d4ad3da24ba2ef  assets/home/home_grid_verified_icon.svg
+6e047e1f5abaf74aa3825fcaa4f3559cd73aefc479c3313a65fc31c3e017a86d  lib/features/activity/data/model/home_activity_model.dart
+44d79ca7b9529f26a6b2c3f1dce0bbc6c56c198391d45c9d9125c9a25465d077  lib/features/home/presentation/constant/home_assets_constant.dart
+3986ae8eba8c26de2c81948bad959c649d1b58bae8cf3859acd7d52e11e3ad08  lib/features/home/presentation/enum/home_feed_kind_enum.dart
+e0110d1352483675e6a962901475e7d985bbb6f37b6b58be3f781eff7a91ecd6  lib/features/home/presentation/pages/home_page.dart
+e050019601e70dedb81d24a6b3733966852801c2024f3ff33633dd329ead46cc  lib/features/home/presentation/state/home_state.dart
+b82fc6caf85ddf3a8ffd6ac7ec7d6d0c757b8c9b4e9b90f0eca4ccf20fb42add  lib/features/home/presentation/widgets/home_category_strip_widget.dart
+dc46be89dd8927689f4515935e7fd44e785ea6e03f802776ac5ac332a082995a  lib/features/home/presentation/widgets/home_companion_item_widget.dart
+a5144c27654222ab80c74f9e60e307b51fc51d458a8cbb27abb51be08006677f  lib/features/home/presentation/widgets/home_discovery_card_widget.dart
+cfab847c8a094c558700b2a97bb46131284e7c8743d9a2fce25ba5002774c5e7  lib/features/home/presentation/widgets/home_feed_switch_widget.dart
+d8763107162a5bea304153671fce28cccc64690ec0ad3080c3db7fa83a0237a5  lib/features/home/presentation/widgets/home_header_widget.dart
+49ad967a726fe4a335b9a6c61a20bf81cb4eabb6149236bb402ce181c28f6f8d  lib/features/user/data/model/home_companion_model.dart
+14950d3dd02f3f63ae16cb7d0eb5c7bec2a520ad17eec3cb2f6b48314b17266a  lib/features/user/presentation/pages/profile_page.dart
+bd08731dff7cb1403e41bf7fe513e1abaf14574e070f3a2acf3686dac8228ce8  lib/features/user/presentation/pages/user_detail_page.dart
+db203b6b7971411552f0ad4d0814f95e715f7500db42c9f833184e63b16f8eed  lib/features/user/presentation/widgets/peer_profile_section_tabs.dart
+72c0a6e679c815eee23bd5a4fab61872b55d677c529af429d75c8803ddb235ad  lib/shared/widgets/layout/companion_card_surface_widget.dart
+82fcac5e89f5cd95b81ed982e6455cc141e26eb4b36f7c7407f2a7c15ed8e985  test/communications_refinements_test.dart
+461aa401b98cef7b98c7b53cc13cd6c14a39633ec621852fc9506dec1ea12e5f  test/home_page_test.dart
+
+Final targeted command: flutter test --no-pub --reporter expanded test/home_page_test.dart
+00:13 +18: All tests passed! (exit 0)
+Final analysis: flutter analyze --no-pub --no-fatal-infos lib test
+27 issues found (all info, 0 errors, 0 warnings; exit 0)
+Simulator build: flutter build ios --simulator --debug --no-pub --dart-define-from-file=env/dev.json
+Xcode 26.1.1, final build 66.2s, built build/ios/iphonesimulator/Runner.app (exit 0)

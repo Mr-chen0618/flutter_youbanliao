@@ -30,9 +30,11 @@ import '../../../square/data/square_repository.dart';
 import '../../../square/presentation/providers/square_provider.dart';
 import '../../../square/presentation/widgets/square_post_actions_widget.dart';
 import '../../data/model/user_detail.dart';
+import '../../data/model/home_companion_model.dart';
 import '../bloc/user_event.dart';
 import '../providers/profile_provider.dart';
 import '../providers/user_detail_provider.dart';
+import '../widgets/peer_profile_section_tabs.dart';
 
 /// 按用户 ID 展示相册、资料、发布活动和动态。
 class UserDetailPage extends ConsumerStatefulWidget {
@@ -57,6 +59,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
   int _photo = 0;
   int _play = 0;
   bool _saving = false;
+  PeerProfileSection _section = PeerProfileSection.profile;
 
   Future<void> _follow(bool current) async {
     if (_saving) return;
@@ -176,6 +179,9 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     final categories = detail.categories
         .where((category) => person.categoryIds.contains(category.id))
         .toList();
+    final showProfile = detail.isSelf || _section == PeerProfileSection.profile;
+    final showActivities =
+        detail.isSelf || _section == PeerProfileSection.activities;
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
       extendBodyBehindAppBar: true,
@@ -184,19 +190,19 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         toolbarHeight: 48.h,
-        leadingWidth: 64.w,
+        leadingWidth: detail.isSelf ? 64.w : 56.w,
         actionsPadding: EdgeInsets.only(right: 8.w),
         foregroundColor: Colors.white,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.maybePop(context),
-          icon: _navigationIcon('back'),
+          icon: _navigationIcon('back', withBackground: detail.isSelf),
         ),
         actions: [
           IconButton(
             tooltip: '更多',
-            icon: _navigationIcon('more'),
+            icon: _navigationIcon('more', withBackground: detail.isSelf),
             onPressed: detail.isSelf
                 ? () => _edit(const ProfileEditPage())
                 : () => _more(detail, followed),
@@ -217,7 +223,12 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
               editable: detail.isSelf,
             ),
             Padding(
-              padding: EdgeInsets.all(12.w),
+              padding: EdgeInsets.fromLTRB(
+                12.w,
+                detail.isSelf ? 12.w : 8.w,
+                12.w,
+                12.w,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -226,74 +237,102 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Text(
-                          person.name,
-                          style: _style(18, weight: FontWeight.w600),
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: detail.isSelf ? 0 : 4.w,
+                          ),
+                          child: Text(
+                            person.name,
+                            style: _style(
+                              detail.isSelf ? 18 : 19,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                       if (!detail.isSelf)
-                        _pill(
+                        _followButton(
                           followed ? '已关注' : '关注Ta',
-                          colors: _yellow,
-                          foreground: Colors.black,
                           onTap: followedIds == null || _saving
                               ? null
                               : () => _follow(followed),
                         ),
                     ],
                   ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8.w,
-                    runSpacing: 4.h,
-                    children: [
-                      if (person.isOnline)
-                        _chip(
-                          '● 在线',
-                          background: const Color(0xFF00C98A),
-                          foreground: Colors.white,
-                        ),
-                      if (person.age > 0 || isFemale || isMale)
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6.w,
-                            vertical: 2.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isFemale
-                                ? const Color(0xFFE96AA3)
-                                : const Color(0xFF40C8FF),
-                            borderRadius: BorderRadius.circular(6.r),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (isFemale)
-                                Icon(
-                                  Icons.female,
-                                  size: 14.r,
-                                  color: Colors.white,
-                                ),
-                              if (isMale) _assetIcon('gender', 14),
-                              if (person.age > 0) ...[
-                                if (isFemale || isMale) SizedBox(width: 4.w),
-                                Text(
-                                  '${person.age}',
-                                  style: _style(12, color: Colors.white),
-                                ),
+                  Padding(
+                    padding: EdgeInsets.only(left: detail.isSelf ? 0 : 4.w),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: detail.isSelf ? 8.w : 4.w,
+                      runSpacing: 4.h,
+                      children: [
+                        if (person.isOnline)
+                          if (detail.isSelf)
+                            _chip(
+                              '● 在线',
+                              background: const Color(0xFF00C98A),
+                              foreground: Colors.white,
+                            )
+                          else
+                            _profileBadge(
+                              '● 在线',
+                              background: const Color(0xFF00C98A),
+                              foreground: Colors.white,
+                            ),
+                        if (person.age > 0 || isFemale || isMale)
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.w,
+                              vertical: 2.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isFemale
+                                  ? const Color(0xFFE96AA3)
+                                  : const Color(0xFF4BABFF),
+                              borderRadius: BorderRadius.circular(
+                                detail.isSelf ? 6.r : 8.r,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isFemale)
+                                  Icon(
+                                    Icons.female,
+                                    size: 14.r,
+                                    color: Colors.white,
+                                  ),
+                                if (isMale) _assetIcon('gender', 14),
+                                if (person.age > 0) ...[
+                                  if (isFemale || isMale) SizedBox(width: 4.w),
+                                  Text(
+                                    detail.isSelf
+                                        ? '${person.age}'
+                                        : '${person.age}岁',
+                                    style: _style(12, color: Colors.white),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                      Text(
-                        'ID: ${person.displayId}${person.city.isEmpty ? '' : '｜${person.city}'}',
-                        style: _style(13, color: _muted),
-                      ),
-                    ],
+                        if (detail.isSelf)
+                          Text(
+                            'ID: ${person.displayId}${person.city.isEmpty ? '' : '｜${person.city}'}',
+                            style: _style(13, color: _muted),
+                          )
+                        else
+                          _profileBadge('ID ${person.displayId}'),
+                      ],
+                    ),
                   ),
                   if (detail.signature.isNotEmpty || detail.isSelf)
                     Padding(
-                      padding: EdgeInsets.only(top: 8.h),
+                      padding: EdgeInsets.fromLTRB(
+                        detail.isSelf ? 0 : 2.w,
+                        8.h,
+                        detail.isSelf ? 0 : 4.w,
+                        0,
+                      ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16.r),
                         onTap: detail.isSelf ? _editSignature : null,
@@ -304,7 +343,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                           ),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xFFFFF1C7), Color(0xFFFFE6D2)],
+                              colors: [Color(0xFFFFF2CE), Color(0xFFFFE4CE)],
                             ),
                             borderRadius: BorderRadius.circular(16.r),
                             border: Border.all(color: Colors.white, width: 2),
@@ -318,57 +357,77 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                         ),
                       ),
                     ),
-                  _basicProfile(detail),
-                  _profileSection(
-                    '个性标签',
-                    detail.tags,
-                    edit: detail.isSelf ? () => _editLabels(tags: true) : null,
-                  ),
-                  _interests(detail),
-                  // 我想约玩
-                  if (categories.isNotEmpty)
-                    _playCard(categories, person.interests),
-                  if (!detail.isSelf)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: ActivityInviteActionWidget(
-                        personId: person.id,
-                        isInvited: detail.isInvited,
-                        builder: (onInvite, label) => TextButton(
-                          onPressed: onInvite,
-                          child: Text(label == '邀约Ta' ? '直接邀约' : label),
+                  if (!detail.isSelf) ...[
+                    SizedBox(height: 8.h),
+                    PeerProfileSectionTabs(
+                      selected: _section,
+                      onChanged: (section) => setState(() {
+                        _section = section;
+                        _play = 0;
+                      }),
+                    ),
+                  ],
+                  if (showProfile) ...[
+                    _basicProfile(detail),
+                    _profileSection(
+                      '个性标签',
+                      detail.tags,
+                      edit: detail.isSelf
+                          ? () => _editLabels(tags: true)
+                          : null,
+                    ),
+                    _interests(detail),
+                  ],
+                  if (showActivities) ...[
+                    if (categories.isNotEmpty)
+                      _playCard(categories, person.interests),
+                    _heading('发布的活动'),
+                    if (detail.activities.isEmpty)
+                      const AppEmptyState(message: '暂无发布的活动', compact: true),
+                    for (final activity in detail.activities)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 8.h),
+                        child: _activityCard(activity),
+                      ),
+                    if (!detail.isSelf)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ActivityInviteActionWidget(
+                          personId: person.id,
+                          isInvited: detail.isInvited,
+                          builder: (onInvite, label) => TextButton(
+                            onPressed: onInvite,
+                            child: Text(label == '邀约Ta' ? '直接邀约' : label),
+                          ),
                         ),
                       ),
+                  ],
+                  if (showProfile) ...[
+                    if (detail.isSelf)
+                      Divider(
+                        height: 24.h,
+                        thickness: 0.5,
+                        color: const Color(0xFFE7E7E7),
+                      ),
+                    _sectionHeading(
+                      detail.isSelf ? '我的动态' : 'Ta的动态',
+                      detail.isSelf ? '发布动态' : null,
+                      detail.isSelf
+                          ? () => _edit(const SquarePublishPage())
+                          : null,
                     ),
-                  // 发布的活动
-                  _heading('发布的活动'),
-                  if (detail.activities.isEmpty)
-                    const AppEmptyState(message: '暂无发布的活动', compact: true),
-                  for (final activity in detail.activities)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: 8.h),
-                      child: _activityCard(activity),
-                    ),
-                  Divider(
-                    height: 24.h,
-                    thickness: 0.5,
-                    color: const Color(0xFFE7E7E7),
-                  ),
-                  // Ta 的公开动态
-                  _sectionHeading(
-                    detail.isSelf ? '我的动态' : 'Ta的动态',
-                    detail.isSelf ? '发布动态' : null,
-                    detail.isSelf
-                        ? () => _edit(const SquarePublishPage())
-                        : null,
-                  ),
-                  if (posts.isEmpty)
-                    const AppEmptyState(message: '暂无动态', compact: true),
-                  for (final post in posts)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: 8.h),
-                      child: _post(post, square),
-                    ),
+                    if (posts.isEmpty)
+                      const AppEmptyState(message: '暂无动态', compact: true),
+                    for (final post in posts)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 8.h),
+                        child: _post(
+                          post,
+                          square,
+                          peer: detail.isSelf ? null : person,
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -379,7 +438,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
           ? null
           : SafeArea(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
                 child: Row(
                   children: [
                     Expanded(
@@ -436,25 +495,31 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     required String avatar,
     required bool editable,
   }) => SizedBox(
-    height: 440.w,
+    height: editable ? 440.w : 450.w,
     child: Stack(
       fit: StackFit.expand,
       children: [
-        AppImage(
-          src: photos[_photo.clamp(0, photos.length - 1)],
-          fit: BoxFit.cover,
+        Positioned.fill(
+          bottom: editable ? 0 : 4.w,
+          child: AppImage(
+            src: photos[_photo.clamp(0, photos.length - 1)],
+            fit: BoxFit.cover,
+          ),
         ),
-        const Align(
+        Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
-            height: 100,
+            height: editable ? 100 : 108.w,
             width: double.infinity,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.black54, Colors.transparent],
+                  colors: [
+                    editable ? Colors.black54 : const Color(0xB3000000),
+                    Colors.transparent,
+                  ],
                 ),
               ),
             ),
@@ -463,9 +528,9 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: editable ? 0 : 3.w,
           child: SizedBox(
-            height: 78.w,
+            height: editable ? 78.w : 88.w,
             child: const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -480,7 +545,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
         Positioned(
           left: 16.w,
           right: 16.w,
-          bottom: 4.h,
+          bottom: editable ? 4.h : 0,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -501,45 +566,53 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
               ),
               SizedBox(width: 12.w),
               Expanded(
-                child: SizedBox(
-                  height: 44.r,
-                  child: ListView.separated(
-                    reverse: true,
-                    scrollDirection: Axis.horizontal,
-                    itemCount: photos.length + (editable ? 1 : 0),
-                    separatorBuilder: (_, _) => SizedBox(width: 4.w),
-                    itemBuilder: (context, position) {
-                      if (editable && position == 0) {
-                        return IconButton.filled(
-                          tooltip: '编辑相册',
-                          onPressed: () => _edit(const ProfileAlbumPage()),
-                          icon: const Icon(Icons.add),
-                        );
-                      }
-                      final index =
-                          photos.length - 1 - position + (editable ? 1 : 0);
-                      return GestureDetector(
-                        onTap: () => setState(() => _photo = index),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              width: 2.r,
-                              color: _photo == index
-                                  ? Colors.white
-                                  : Colors.transparent,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: editable ? 0 : 12.w),
+                  child: SizedBox(
+                    height: editable ? 44.r : 40.w,
+                    child: ListView.separated(
+                      reverse: true,
+                      scrollDirection: Axis.horizontal,
+                      itemCount: photos.length + (editable ? 1 : 0),
+                      separatorBuilder: (_, _) =>
+                          SizedBox(width: editable ? 4.w : 7.w),
+                      itemBuilder: (context, position) {
+                        if (editable && position == 0) {
+                          return IconButton.filled(
+                            tooltip: '编辑相册',
+                            onPressed: () => _edit(const ProfileAlbumPage()),
+                            icon: const Icon(Icons.add),
+                          );
+                        }
+                        final index =
+                            photos.length - 1 - position + (editable ? 1 : 0);
+                        return GestureDetector(
+                          onTap: () => setState(() => _photo = index),
+                          child: DecoratedBox(
+                            position: DecorationPosition.foreground,
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                width: 2.r,
+                                color: _photo == index
+                                    ? Colors.white
+                                    : Colors.transparent,
+                              ),
+                              borderRadius: BorderRadius.circular(12.r),
                             ),
-                            borderRadius: BorderRadius.circular(12.r),
+                            child: Padding(
+                              padding: EdgeInsets.all(editable ? 2.r : 0),
+                              child: AppImage(
+                                src: photos[index],
+                                width: editable ? 40.r : 40.w,
+                                height: editable ? 40.r : 40.w,
+                                radius: editable ? 10.r : 12.r,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
                           ),
-                          child: AppImage(
-                            src: photos[index],
-                            width: 40.r,
-                            height: 40.r,
-                            radius: 10.r,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -550,20 +623,21 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     ),
   );
 
-  Widget _navigationIcon(String name) => Container(
-    width: 32.r,
-    height: 32.r,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(
-      color: Colors.black54,
-      shape: BoxShape.circle,
-    ),
-    child: SvgPicture.asset(
-      'assets/activity/activity_detail_${name}_icon.svg',
-      width: 24.r,
-      height: 24.r,
-    ),
-  );
+  Widget _navigationIcon(String name, {required bool withBackground}) =>
+      Container(
+        width: 32.r,
+        height: 32.r,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: withBackground ? Colors.black54 : Colors.transparent,
+          shape: BoxShape.circle,
+        ),
+        child: SvgPicture.asset(
+          'assets/activity/activity_detail_${name}_icon.svg',
+          width: 24.r,
+          height: 24.r,
+        ),
+      );
 
   Widget _heading(String title) => Padding(
     padding: EdgeInsets.symmetric(vertical: 8.h),
@@ -884,13 +958,27 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     ),
   );
 
-  Widget _infoCard(Widget child) => Container(
+  Widget _infoCard(Widget child, {bool outlined = false}) => Container(
     padding: EdgeInsets.all(12.r),
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16.r),
+      border: outlined ? Border.all(color: const Color(0xFFECECEC)) : null,
     ),
     child: child,
+  );
+
+  Widget _profileBadge(
+    String label, {
+    Color background = Colors.white,
+    Color foreground = const Color(0xFF666666),
+  }) => Container(
+    padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 2.h),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(8.r),
+    ),
+    child: Text(label, style: _style(11, color: foreground)),
   );
 
   Widget _chip(
@@ -911,7 +999,6 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     ),
   );
 
-  static const _yellow = [Color(0xFFFFDF87), Color(0xFFFFCE45)];
   static const _muted = Color(0xFF999999);
 
   TextStyle _style(
@@ -934,8 +1021,10 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     margin: EdgeInsets.only(top: 8.h, bottom: 8.h),
     padding: EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 8.h),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF3B6),
-      borderRadius: BorderRadius.circular(16.r),
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFEF96), Color(0xFFFFF4BE)],
+      ),
+      borderRadius: BorderRadius.circular(20.r),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -950,6 +1039,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
             itemBuilder: (_, index) {
               final category = categories[index];
               final icon = HomeAssets.categoryIcons[category.id];
+              final description = _categoryInterests(category, interests);
               return Container(
                 padding: EdgeInsets.symmetric(horizontal: 16.w),
                 decoration: BoxDecoration(
@@ -971,9 +1061,9 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                             category.label,
                             style: _style(16, weight: FontWeight.w600),
                           ),
-                          if (interests.isNotEmpty)
+                          if (description.isNotEmpty)
                             Text(
-                              interests.join('、'),
+                              description,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: _style(13, color: _muted),
@@ -1009,14 +1099,32 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     ),
   );
 
+  /// 仅显示明确归属于此分类的兴趣，兼容旧资料的无分组写法。
+  String _categoryInterests(
+    HomeCategoryModel category,
+    List<String> interests,
+  ) {
+    const interestGroups = {'travel': '旅游足迹', 'sports': '运动', 'food': '美食'};
+    return interests
+        .where((interest) {
+          final group = interest.split('：').first;
+          return group == category.label ||
+              group == interestGroups[category.id];
+        })
+        .map((interest) => interest.substring(interest.indexOf('：') + 1))
+        .join('、');
+  }
+
   /// 用户详情中的发布卡片按设计排列分类、简介、时间和封面。
   Widget _activityCard(HomeActivityModel activity) {
     final categoryIcon = HomeAssets.categoryIcons[activity.categoryId];
-    final published = DateTime.tryParse(activity.time);
+    final time = (activity.eventTime ?? DateTime.tryParse(activity.time))
+        ?.toLocal();
     final locale = MaterialLocalizations.of(context);
-    final timeLabel = published == null
+    final timeLabel = time == null
         ? activity.time
-        : '${locale.formatCompactDate(published)} ${TimeOfDay.fromDateTime(published).format(context)}';
+        : '${locale.formatCompactDate(time)} ${TimeOfDay.fromDateTime(time).format(context)}';
+    final timeTitle = activity.eventTime == null ? '发布时间' : '时间';
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
@@ -1081,7 +1189,8 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                         style: _style(11, color: _muted),
                       ),
                     SizedBox(height: 6.h),
-                    _activityLine('time', '发布时间：$timeLabel'),
+                    if (timeLabel.isNotEmpty)
+                      _activityLine('time', '$timeTitle：$timeLabel'),
                     SizedBox(height: 4.h),
                     _activityLine('location', '地址：${activity.location}'),
                   ],
@@ -1119,14 +1228,42 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     ],
   );
 
-  /// 用户动态沿用广场操作，采用详情页的无卡片时间线布局。
-  Widget _post(SquarePost post, SquareState state) {
+  /// 个人和他人主页共享广场动态的操作与状态。
+  Widget _post(SquarePost post, SquareState state, {HomeCompanionModel? peer}) {
     final actions = buildSquarePostCard(context, ref, state, post);
+    final likeCount = post.likeCount + (actions.isLiked ? 1 : 0);
+    final likeButton = TextButton.icon(
+      onPressed: actions.onLike,
+      icon: _assetIcon('post_like', 24),
+      label: Text(
+        likeCount > 0 ? '$likeCount' : '点赞',
+        style: _style(
+          13,
+          color: actions.isLiked
+              ? const Color(0xFFFF54F4)
+              : const Color(0xFFCCCCCC),
+        ),
+      ),
+    );
+    final commentButton = TextButton.icon(
+      onPressed: actions.onComment,
+      icon: peer == null
+          ? const Icon(Icons.chat_bubble_outline, size: 20)
+          : _versionIcon('message', 24),
+      label: Text(
+        actions.commentCount > 0 ? '${actions.commentCount}' : '评论',
+        style: peer == null ? null : _style(13, color: const Color(0xFFCCCCCC)),
+      ),
+    );
     return _infoCard(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (post.publishedAt case final date?)
+          if (peer != null) ...[
+            _peerPostHeader(post, peer),
+            SizedBox(height: 12.h),
+          ],
+          if (post.publishedAt case final date? when peer == null)
             Padding(
               padding: EdgeInsets.only(bottom: 4.h),
               child: Text(
@@ -1141,19 +1278,38 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
           if (post.photos.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(top: 8.h),
-              child: Wrap(
-                spacing: 4.w,
-                runSpacing: 4.h,
-                children: [
-                  for (final photo in post.photos)
-                    AppImage(
-                      src: photo,
-                      width: post.photos.length == 1 ? 290.w : 145.w,
-                      height: 145.w,
-                      radius: 12.r,
-                      fit: BoxFit.cover,
-                    ),
-                ],
+              child: LayoutBuilder(
+                builder: (_, constraints) {
+                  final gap = 4.w;
+                  final squareSize = (constraints.maxWidth - gap) / 2;
+                  final singlePhoto = post.photos.length == 1;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: 4.h,
+                    children: [
+                      for (final photo in post.photos)
+                        AppImage(
+                          src: photo,
+                          width: peer == null
+                              ? (singlePhoto ? 290.w : 145.w)
+                              : (singlePhoto
+                                    ? constraints.maxWidth
+                                    : squareSize),
+                          height: peer == null ? 145.w : squareSize,
+                          radius: 12.r,
+                          fit: BoxFit.cover,
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          if (post.publishedAt case final date? when peer != null)
+            Padding(
+              padding: EdgeInsets.only(top: 8.h),
+              child: Text(
+                _postPublishedLabel(date),
+                style: _style(11, color: const Color(0xFFCCCCCC)),
               ),
             ),
           if (post.reviewStatus case final status? when post.isMine)
@@ -1183,71 +1339,86 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                     : actions.onMore,
                 icon: _assetIcon('post_more', 24),
               ),
-              TextButton.icon(
-                onPressed: actions.onComment,
-                icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                label: Text(
-                  actions.commentCount > 0 ? '${actions.commentCount}' : '评论',
-                ),
-              ),
-              TextButton.icon(
-                onPressed: actions.onLike,
-                icon: _assetIcon('post_like', 24),
-                label: Text(
-                  post.likeCount + (actions.isLiked ? 1 : 0) > 0
-                      ? '${post.likeCount + (actions.isLiked ? 1 : 0)}'
-                      : '点赞',
-                  style: _style(
-                    13,
-                    color: actions.isLiked
-                        ? const Color(0xFFFF54F4)
-                        : const Color(0xFFCCCCCC),
-                  ),
-                ),
-              ),
+              if (peer == null) ...[
+                commentButton,
+                likeButton,
+              ] else ...[
+                likeButton,
+                commentButton,
+              ],
             ],
           ),
-          const Divider(height: 1, thickness: 0.5, color: Color(0xFFF1F1F1)),
+          if (peer == null)
+            const Divider(height: 1, thickness: 0.5, color: Color(0xFFF1F1F1)),
         ],
       ),
+      outlined: peer != null,
     );
   }
 
-  /// 关注按钮使用原稿渐变。
-  Widget _pill(
-    String label, {
-    required List<Color> colors,
-    required Color foreground,
-    required VoidCallback? onTap,
-  }) {
-    final radius = BorderRadius.circular(26.r);
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: onTap == null
-                  ? [Colors.grey.shade300, Colors.grey.shade300]
-                  : colors,
-            ),
-            borderRadius: radius,
-          ),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-              child: Text(
-                label,
-                style: _style(13, color: foreground, weight: FontWeight.w500),
+  Widget _peerPostHeader(SquarePost post, HomeCompanionModel person) {
+    final details = [
+      if (person.age > 0) '${person.age}岁',
+      if (person.heightCm > 0) '${person.heightCm}cm',
+      if (post.category.isNotEmpty) post.category,
+    ];
+    return Row(
+      children: [
+        AppImage(
+          src: post.avatar.isEmpty ? person.avatar : post.avatar,
+          width: 40.r,
+          height: 40.r,
+          radius: 20.r,
+        ),
+        SizedBox(width: 8.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                post.author,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _style(14),
               ),
-            ),
+              if (details.isNotEmpty)
+                Text(
+                  details.join('｜'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _style(11, color: _muted),
+                ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
+
+  String _postPublishedLabel(DateTime date) {
+    final elapsed = DateTime.now().difference(date);
+    if (elapsed.isNegative || elapsed.inDays >= 7) {
+      return '${MaterialLocalizations.of(context).formatShortDate(date.toLocal())} 发布';
+    }
+    if (elapsed.inDays > 0) return '${elapsed.inDays}天前发布';
+    if (elapsed.inHours > 0) return '${elapsed.inHours}小时前发布';
+    if (elapsed.inMinutes > 0) return '${elapsed.inMinutes}分钟前发布';
+    return '刚刚发布';
+  }
+
+  Widget _followButton(String label, {required VoidCallback? onTap}) =>
+      FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFFFFD152),
+          foregroundColor: const Color(0xFF180E04),
+          minimumSize: Size(69.w, 32.h),
+          padding: EdgeInsets.symmetric(horizontal: 12.w),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+        ),
+        child: Text(label, style: _style(14, weight: FontWeight.w500)),
+      );
 }

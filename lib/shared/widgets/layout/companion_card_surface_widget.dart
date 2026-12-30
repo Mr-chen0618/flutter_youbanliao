@@ -18,6 +18,7 @@ class CompanionCardSurfaceWidget extends StatelessWidget {
       border: Border.all(color: const Color(0xFFEEEEEE), width: 2.w),
       borderRadius: BorderRadius.circular(20.r),
     ),
-    child: child,
+    // Paint ListTile feedback above the card's opaque decoration.
+    child: Material(type: MaterialType.transparency, child: child),
   );
 }
