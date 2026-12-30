@@ -77,23 +77,24 @@ class HomeCompanionModel {
     if (isNewcomer) 'isNewcomer': true,
     'gender': gender,
   };
-  HomeCompanionModel copyWith({bool? isInvited}) => HomeCompanionModel(
-    id: id,
-    isVip: isVip,
-    businessId: businessId,
-    name: name,
-    avatar: avatar,
-    photos: photos,
-    isOnline: isOnline,
-    isVerified: isVerified,
-    age: age,
-    heightCm: heightCm,
-    weightKg: weightKg,
-    city: city,
-    interests: interests,
-    categoryIds: categoryIds,
-    isInvited: isInvited ?? this.isInvited,
-    isNewcomer: isNewcomer,
-    gender: gender,
-  );
+  HomeCompanionModel copyWith({bool? isInvited, bool? isOnline}) =>
+      HomeCompanionModel(
+        id: id,
+        isVip: isVip,
+        businessId: businessId,
+        name: name,
+        avatar: avatar,
+        photos: photos,
+        isOnline: isOnline ?? this.isOnline,
+        isVerified: isVerified,
+        age: age,
+        heightCm: heightCm,
+        weightKg: weightKg,
+        city: city,
+        interests: interests,
+        categoryIds: categoryIds,
+        isInvited: isInvited ?? this.isInvited,
+        isNewcomer: isNewcomer,
+        gender: gender,
+      );
 }

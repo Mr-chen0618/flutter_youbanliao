@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../../../shared/widgets/feedback/app_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +15,7 @@ final homeProvider = NotifierProvider<HomeNotifier, HomeState>(
 
 class HomeNotifier extends Notifier<HomeState> {
   static const _newcomerSampleSize = 6;
+  final _random = Random();
   int _request = 0;
 
   @override
@@ -34,11 +37,16 @@ class HomeNotifier extends Notifier<HomeState> {
       if (result.hasError && state.feed.hasValue) {
         AppToast.showError(result.error!);
       } else {
-        // 仅在首页数据更新后重抽，切换 Tab 或重建页面时保留顺序。
-        final shuffled = [...?result.asData?.value.companions]..shuffle();
+        // 随样本生成新人卡的在线标识，保留推荐目录原始数据。
+        final shuffled = [...?result.asData?.value.companions]
+          ..shuffle(_random);
         state = state.copyWith(
           feed: result,
-          newcomerSample: List.unmodifiable(shuffled.take(_newcomerSampleSize)),
+          newcomerSample: List.unmodifiable(
+            shuffled
+                .take(_newcomerSampleSize)
+                .map((person) => person.copyWith(isOnline: _random.nextBool())),
+          ),
         );
       }
     }

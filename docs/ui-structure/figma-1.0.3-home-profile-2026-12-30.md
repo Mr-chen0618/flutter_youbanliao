@@ -29,3 +29,11 @@ iPhone 17（iOS 26.1）独立模拟器安装及启动至欢迎页通过。登录
 涉及 `HomePage`、`HomeFeedKindEnum`、`HomeNotifier`、`HomeState` 和已有首页回归用例。设备视觉仍待验证，下一步可在 iOS 上切换推荐与新人并下拉刷新，确认双列及底栏安全区。
 
 Flutter 3.44.0 下 `flutter test --no-pub --reporter expanded test/home_page_test.dart` 通过 18/18，覆盖三种屏幕尺寸、抽样上限、切换时保留顺序及空态。日志为 `/tmp/flutter-ios-app-newcomers-2026-12-30.log`。首页与测试文件定向 Dart 静态分析无问题，格式和 `git diff --check` 通过。未运行 iOS 构建或设备测试。
+
+### 2026-12-30 新人头像和在线标识
+
+新人双列大图改用推荐用户的 `avatar`。每次成功加载或刷新时，`HomeNotifier` 随抽样为每张新人卡随机决定是否显示「在线」。结果随名单保留，推荐目录的在线状态和顺序沿用原数据。涉及 `HomeDiscoveryGridCard`、`HomeNotifier` 和 `HomeCompanionModel.copyWith`，使用现有字段，无数据迁移。下一步在 iOS 上打开新人 Tab，核对头像裁剪和在线标识位置。
+
+Flutter 3.44.0 下 `flutter test --no-pub --reporter expanded test/home_page_test.dart` 通过 18/18，覆盖三种屏幕尺寸下的头像和标识渲染，以及切换后保留样本和标识。日志为 `/tmp/flutter-ios-app-newcomer-avatar-2026-12-30.log`。`git diff --check` 通过。本次未执行 iOS 构建或设备测试。
+
+后续已将工作区版本构建、覆盖安装并启动到 iPhone 17（iOS 26.1）「友伴聊 1.0.3 QA」，首页正常显示。构建和启动日志为 `/tmp/flutter-ios-app-newcomer-avatar-simulator.log`，首页截图为 `/tmp/flutter-ios-app-newcomer-avatar-simulator.png`。新人 Tab 设备视觉仍待核对。

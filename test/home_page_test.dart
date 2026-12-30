@@ -18,6 +18,7 @@ import 'package:flutter_app_framework/features/home/presentation/providers/home_
 import 'package:flutter_app_framework/features/home/presentation/widgets/home_activity_card_widget.dart';
 import 'package:flutter_app_framework/features/home/presentation/widgets/home_companion_item_widget.dart';
 import 'package:flutter_app_framework/features/square/presentation/pages/square_detail_page.dart';
+import 'package:flutter_app_framework/shared/widgets/images/app_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -145,6 +146,15 @@ void main() {
       final nextPeer = gridCards.at(1);
       expect(nextPeer.hitTestable(), findsOneWidget);
       final peer = tester.widget<HomeCompanionItemWidget>(gridPeer).person;
+      final cover = find.descendant(
+        of: gridPeer,
+        matching: find.byType(AppImage),
+      );
+      expect(tester.widget<AppImage>(cover.first).src, peer.avatar);
+      expect(
+        find.descendant(of: gridPeer, matching: find.text('在线')),
+        peer.isOnline ? findsOneWidget : findsNothing,
+      );
       final firstPosition = tester.getTopLeft(gridPeer);
       final nextPosition = tester.getTopLeft(nextPeer);
       expect(nextPosition.dx, greaterThan(firstPosition.dx));
@@ -187,23 +197,24 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(HomePage)),
     );
-    List<String> visibleIds() => container
+    List<(String, bool)> visiblePeople() => container
         .read(homeProvider)
         .visibleCompanions
-        .map((person) => person.id)
+        .map((person) => (person.id, person.isOnline))
         .toList();
-    final recommended = visibleIds();
+    final recommended = visiblePeople();
     await tester.tap(find.text('新人'));
     await tester.pumpAndSettle();
-    final sampled = visibleIds();
-    expect(sampled.toSet(), hasLength(6));
-    expect(recommended, containsAll(sampled));
+    final sampled = visiblePeople();
+    final sampledIds = sampled.map((person) => person.$1).toSet();
+    expect(sampledIds, hasLength(6));
+    expect(recommended.map((person) => person.$1), containsAll(sampledIds));
     await tester.tap(find.text('推荐'));
     await tester.pumpAndSettle();
-    expect(visibleIds(), recommended);
+    expect(visiblePeople(), recommended);
     await tester.tap(find.text('新人'));
     await tester.pumpAndSettle();
-    expect(visibleIds(), sampled);
+    expect(visiblePeople(), sampled);
     expect(tester.takeException(), isNull);
   });
 

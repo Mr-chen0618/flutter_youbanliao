@@ -90,7 +90,7 @@ class HomeDiscoveryRowCard extends StatelessWidget {
   );
 }
 
-/// 友伴使用双列大图卡片，资料和操作置于底部渐变上。
+/// 新人用头像作为双列大图，资料和操作置于底部渐变上。
 class HomeDiscoveryGridCard extends StatelessWidget {
   const HomeDiscoveryGridCard({
     super.key,
@@ -112,10 +112,7 @@ class HomeDiscoveryGridCard extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Color(0xFF111111)),
-          AppImage(
-            src: person.photos.firstOrNull ?? person.avatar,
-            fit: BoxFit.cover,
-          ),
+          AppImage(src: person.avatar, fit: BoxFit.cover),
           if (person.isOnline)
             Positioned(
               left: 8.w,
