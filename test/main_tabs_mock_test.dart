@@ -1,6 +1,11 @@
 import 'package:flutter_app_framework/features/square/data/model/square_video_catalog.dart';
 import 'package:flutter_app_framework/features/activity/presentation/pages/my_activities_page.dart';
 import 'package:flutter_app_framework/core/storage/mock_json_store.dart';
+import 'package:flutter_app_framework/features/messages/data/model/chat_entry.dart';
+import 'package:flutter_app_framework/features/messages/presentation/pages/chat_page.dart';
+import 'package:flutter_app_framework/features/messages/presentation/providers/messages_provider.dart';
+import 'package:flutter_app_framework/features/user/presentation/pages/my_posts_page.dart';
+import 'package:flutter_app_framework/features/user/presentation/pages/profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_app_framework/app/navigation/main_tab_shell.dart';
 import 'package:flutter_app_framework/main.dart';
@@ -411,17 +416,50 @@ void main() {
       await tester.tap(find.text('打招呼').hitTestable().first);
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), '周末见');
-      await tester.pump();
-      await tester.tap(find.text('发送'));
-      await tester.pumpAndSettle();
-      expect(find.text('周末见'), findsOneWidget);
+      final chat = find.byType(ChatPage);
+      final threadId = tester.widget<ChatPage>(chat).threadId;
+      final container = ProviderScope.containerOf(tester.element(chat));
+      final threadRow = find.byKey(ValueKey(threadId));
+      const greeting = '你好，很高兴认识你！';
+      expect(find.text(greeting).hitTestable(), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('main-tab-2')));
       await tester.pumpAndSettle();
-      expect(find.text('周末见').hitTestable(), findsOneWidget);
+      expect(
+        find
+            .descendant(of: threadRow, matching: find.text(greeting))
+            .hitTestable(),
+        findsOneWidget,
+      );
+      await tester.tap(threadRow.hitTestable());
+      await tester.pumpAndSettle();
+
+      // 模拟对方回复，满足继续发送消息的业务条件。
+      expect(
+        container
+            .read(messagesProvider.notifier)
+            .send(threadId, const ChatEntry('你好，周末有空吗？')),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      final input = find.byType(TextField);
+      await tester.enterText(input, '周末见');
+      await tester.pump();
+      await tester.tap(find.text('发送'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).controller?.text, isEmpty);
+      expect(find.text('周末见'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        find
+            .descendant(of: threadRow, matching: find.text('周末见'))
+            .hitTestable(),
+        findsOneWidget,
+      );
     },
   );
 
@@ -487,13 +525,22 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('main-tab-3')));
     await tester.pumpAndSettle();
+    final profile = find.byType(ProfilePage);
+    final entry = find
+        .descendant(of: profile, matching: find.text('我的动态'))
+        .hitTestable();
     await tester.scrollUntilVisible(
-      find.text('我的动态'),
+      entry,
       150,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.descendant(
+        of: profile,
+        matching: find.byType(Scrollable),
+      ),
     );
-    await tester.tap(find.text('我的动态').hitTestable());
     await tester.pumpAndSettle();
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(MyPostsPage), findsOneWidget);
     expect(find.text('周末一起运动').hitTestable(), findsOneWidget);
   });
 }

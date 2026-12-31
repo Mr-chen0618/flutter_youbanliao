@@ -38,3 +38,11 @@ Orca 无法将后台点击分发到模拟器窗口，登录后的原生视觉交
 | F121-D03 | 使用没有对方回复的本地演示会话，进入同一用户主页。点击视频应先提示需要回复，点击打招呼发出首条招呼后留在主页。设备交互、真实对端收信和音视频传输分别记录。 |
 
 App Review Guidelines 的 1.2、2.1 及 5.1 条款已查阅。本轮只追踪既有招呼、回复门槛及拉黑行为。审核包、双账号真实交互和隐私相关证据仍按既有提审记录单独处理。 [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [12-15 整改记录](app-review-21-12-2026-12-15.md)
+
+## 2026-12-31 招呼预览与我的动态定向修复
+
+- 范围：`temp/1.0.3` 上的两项登录后 Widget 回归。当前源码的无会话分支仍进入登录页，两项用例直接挂载带已登录 Mock 数据的 `MainTabShell`，并且旧基线已有相同失败。游客访问未参与执行。
+- 招呼预览：旧用例发出首条招呼后直接发送第二条消息，被现有等待对方回复规则拒绝。留在输入框的文字误满足了聊天页断言。现在先检查该会话的招呼预览，再模拟对方回复，发送并检查输入框清空、聊天气泡和同一会话的最新预览。
+- 我的动态：个人中心仍提供该入口。旧用例用最后一个 Scrollable 和普通文字查找，可能在入口进入可点击区域前提前停止。现在只滚动个人中心，定位可点击入口，并验证进入 `MyPostsPage` 及新发布的动态。
+- 修改 `test/main_tabs_mock_test.dart`，两项 Widget 修复已完成。Flutter 3.44.0 下按用例名称定向通过 **2/2**，随后 `flutter test --no-pub test/auth_gate_navigation_test.dart test/home_page_test.dart test/main_tabs_mock_test.dart --reporter expanded` 通过 **34/34**，两次退出码均为 0。日志 `/tmp/youbanliao-two-regressions.log`、`/tmp/youbanliao-two-regressions-suite.log`。
+- 未验证：全量测试、真机和真实消息服务未执行。其余历史失败仍需另行回归。
