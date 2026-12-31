@@ -6,11 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_app_framework/main.dart';
 import 'package:flutter_app_framework/core/storage/mock_json_store.dart';
+import 'package:flutter_app_framework/app/navigation/route_names.dart';
 import 'package:flutter_app_framework/features/auth/data/mock/auth_mock_repository.dart';
 import 'package:flutter_app_framework/features/auth/data/request-model/phone_login_request.dart';
 import 'package:flutter_app_framework/features/auth/presentation/pages/auth_gate.dart';
 import 'package:flutter_app_framework/features/auth/presentation/providers/auth_provider.dart';
 import 'package:flutter_app_framework/features/user/data/model/member_profile.dart';
+import 'package:flutter_app_framework/features/user/presentation/pages/user_detail_page.dart';
+import 'package:flutter_app_framework/shared/widgets/images/app_image.dart';
 
 Future<void> drain(WidgetTester tester) async {
   for (var i = 0; i < 20; i++) {
@@ -123,6 +126,49 @@ void main() {
       await drain(tester);
       expect(find.text('登录/注册'), findsNothing);
       await dismissAutomaticSignIn(tester);
+      final sourceHero = find.byWidgetPredicate(
+        (widget) =>
+            widget is Hero && widget.tag == RouteNames.userDetail('U002'),
+      );
+      final avatar = tester
+          .widget<AppImage>(
+            find.descendant(of: sourceHero, matching: find.byType(AppImage)),
+          )
+          .src;
+      await tester.tap(find.text('海盐芝士').hitTestable());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        find
+            .byWidgetPredicate(
+              (widget) => widget is AppImage && widget.src == avatar,
+            )
+            .evaluate()
+            .any(
+              (element) =>
+                  element.findAncestorWidgetOfExactType<Hero>() == null,
+            ),
+        isTrue,
+      );
+      await drain(tester);
+      expect(find.byType(UserDetailPage), findsOneWidget);
+      await tester.tap(find.byTooltip('返回').hitTestable().first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        find
+            .byWidgetPredicate(
+              (widget) => widget is AppImage && widget.src == avatar,
+            )
+            .evaluate()
+            .any(
+              (element) =>
+                  element.findAncestorWidgetOfExactType<Hero>() == null,
+            ),
+        isTrue,
+      );
+      await drain(tester);
+      expect(sourceHero, findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('main-tab-3')));
       await drain(tester);
       expect(find.text('导航测试用户'), findsOneWidget);

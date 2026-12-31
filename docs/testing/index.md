@@ -113,3 +113,5 @@
 2026-12-29 [切回 use_flutter_ios 验证](ios-device-launch-2026-12-29.md#切回-use_flutter_ios)：Flutter 3.44.0 的 iOS Debug Flutter 构建步骤通过，完整 Runner 和真机启动未验证。
 
 2026-12-30 [Figma 1.2.1 独立回归](figma-1.2.1-regression-2026-12-30.md)覆盖首页三种尺寸、他人主页双态及已有招呼和通话限制。全量 163 通过、5 失败，失败与隔离基线一致，详见执行证据。
+
+2026-12-31 [App Store 5.1.1(v) 登录门槛排查](app-review-511v-2026-12-31.md)对照 1.0 (18) 拒审反馈与当前登录入口，游客浏览尚待实现，审核包及 iPad 未复验。

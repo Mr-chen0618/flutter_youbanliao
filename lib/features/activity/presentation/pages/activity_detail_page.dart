@@ -13,6 +13,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../app/navigation/app_navigator.dart';
 import '../../../../app/navigation/route_names.dart';
 import '../../../../shared/widgets/images/app_image.dart';
+import '../../../../shared/widgets/images/detail_cover_hero.dart';
+import '../../../../shared/widgets/gestures/press_feedback.dart';
 import '../../../messages/data/model/message_thread.dart';
 import '../../../messages/presentation/providers/messages_provider.dart';
 import '../../data/activity_detail_repository.dart';
@@ -20,9 +22,14 @@ import '../providers/activity_detail_provider.dart';
 
 /// 活动封面、发布人、活动信息和报名入口。
 class ActivityDetailPage extends ConsumerStatefulWidget {
-  const ActivityDetailPage({super.key, required this.activityId});
+  const ActivityDetailPage({
+    super.key,
+    required this.activityId,
+    this.transitionImage,
+  });
 
   final String activityId;
+  final String? transitionImage;
 
   static Future<void> open(BuildContext context, String id) async {
     await AppNavigator.push<void>(
@@ -39,9 +46,13 @@ class ActivityDetailPage extends ConsumerStatefulWidget {
 
 class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
   bool _saving = false;
+  final _coverKey = GlobalKey();
 
   /// 更新本地互动记录并刷新相关页面。
-  Future<void> _save(Future<void> Function() update) async {
+  Future<void> _save(
+    Future<void> Function() update, {
+    required bool confirm,
+  }) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
@@ -50,6 +61,7 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
       ref.invalidate(activityDetailProvider(widget.activityId));
       ref.invalidate(joinedActivityIdsProvider);
       ref.invalidate(followedActivityPublisherIdsProvider);
+      if (confirm) HapticFeedback.lightImpact();
     } catch (_) {
       if (mounted) {
         AppToast.show('操作失败，请重试');
@@ -60,10 +72,14 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
   }
 
   Future<void> _join(ActivityDetail activity) async {
-    await AppNavigator.push<bool>(
+    final joined = await AppNavigator.push<bool>(
       context,
       page: ActivityJoinPage(id: widget.activityId, activity: activity),
     );
+    if (mounted && joined == true) {
+      HapticFeedback.lightImpact();
+      AppToast.show('报名成功');
+    }
   }
 
   @override
@@ -86,10 +102,38 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
         );
   }
 
-  Widget _placeholder(Widget child) => Scaffold(
-    appBar: AppBar(title: const Text('活动详情')),
-    body: Center(child: child),
+  Widget _cover(String image) => DetailCoverHero(
+    key: _coverKey,
+    tag: widget.transitionImage == null
+        ? null
+        : RouteNames.activityDetail(widget.activityId),
+    child: AppImage(
+      src: image,
+      width: double.infinity,
+      height: 368.w,
+      fit: BoxFit.cover,
+    ),
   );
+
+  Widget _placeholder(Widget child) {
+    final image = widget.transitionImage;
+    return Scaffold(
+      extendBodyBehindAppBar: image != null,
+      appBar: AppBar(
+        title: const Text('活动详情'),
+        backgroundColor: image == null ? null : Colors.transparent,
+        foregroundColor: image == null ? null : Colors.white,
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (image != null)
+            Align(alignment: Alignment.topCenter, child: _cover(image)),
+          Center(child: child),
+        ],
+      ),
+    );
+  }
 
   /// 封面、活动内容和底部操作栏。
   Widget _content(ActivityDetail activity) {
@@ -135,12 +179,7 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
             // 活动封面
             Stack(
               children: [
-                AppImage(
-                  src: activity.cover,
-                  width: double.infinity,
-                  height: 368.w,
-                  fit: BoxFit.cover,
-                ),
+                _cover(activity.cover),
                 Container(
                   height: 98.h,
                   decoration: const BoxDecoration(
@@ -321,6 +360,8 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
                           }
                           if (!greeting.sent) {
                             AppToast.show(MessageThread.waitingForReplyMessage);
+                          } else {
+                            HapticFeedback.lightImpact();
                           }
                           final id = greeting.id;
                           AppNavigator.pushNamed<void>(
@@ -404,29 +445,33 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
       const Divider(height: 1, thickness: 0.5, color: Color(0xFFF1F1F1));
 
   /// 发布人关注，沿用原有持久化入口。
-  Widget _followButton(ActivityDetail activity) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(26.r),
-      gradient: const LinearGradient(
-        colors: [Color(0xFFFFDF87), Color(0xFFFFCE45)],
+  Widget _followButton(ActivityDetail activity) => PressFeedback(
+    enabled: !_saving,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26.r),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFDF87), Color(0xFFFFCE45)],
+        ),
       ),
-    ),
-    child: TextButton(
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        foregroundColor: Colors.black,
-        textStyle: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w500),
+      child: TextButton(
+        style: TextButton.styleFrom(
+          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          foregroundColor: Colors.black,
+          textStyle: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w500),
+        ),
+        onPressed: _saving
+            ? null
+            : () => _save(
+                () => ref
+                    .read(activityDetailRepositoryProvider)
+                    .follow(activity.publisher!.id, !activity.followed),
+                confirm: !activity.followed,
+              ),
+        child: ActionMotionLabel(activity.followed ? '已关注' : '关注'),
       ),
-      onPressed: _saving
-          ? null
-          : () => _save(
-              () => ref
-                  .read(activityDetailRepositoryProvider)
-                  .follow(activity.publisher!.id, !activity.followed),
-            ),
-      child: Text(activity.followed ? '已关注' : '关注'),
     ),
   );
 
@@ -525,33 +570,39 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
     ),
   );
 
-  /// 胶囊操作按钮，保留禁用状态和长限制文案的换行空间。
+  /// 胶囊操作按钮，长限制文案按按钮可用宽度缩小为单行。
   Widget _button(
     String label,
     Color color,
     VoidCallback? onPressed,
     Color foreground,
-  ) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(59.r),
-      gradient: LinearGradient(
-        colors: onPressed == null
-            ? [const Color(0xFFE0E0E0), const Color(0xFFE0E0E0)]
-            : color == const Color(0xFFFFCE45)
-            ? [const Color(0xFFFFDF87), color]
-            : [const Color(0xFFFF54F4), const Color(0xFFFF83E8)],
+  ) => PressFeedback(
+    enabled: onPressed != null,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(59.r),
+        gradient: LinearGradient(
+          colors: onPressed == null
+              ? [const Color(0xFFE0E0E0), const Color(0xFFE0E0E0)]
+              : color == const Color(0xFFFFCE45)
+              ? [const Color(0xFFFFDF87), color]
+              : [const Color(0xFFFF54F4), const Color(0xFFFF83E8)],
+        ),
       ),
-    ),
-    child: TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: foreground,
-        minimumSize: Size(0, 52.h),
-        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 10.h),
-        shape: const StadiumBorder(),
-        textStyle: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w500),
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: foreground,
+          minimumSize: Size(0, 52.h),
+          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 10.h),
+          shape: const StadiumBorder(),
+          textStyle: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w500),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ActionMotionLabel(label),
+        ),
       ),
-      child: Text(label, textAlign: TextAlign.center),
     ),
   );
 }

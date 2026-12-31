@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../shared/widgets/gestures/press_feedback.dart';
 import '../../../../shared/widgets/images/app_image.dart';
 import '../../../../shared/widgets/text/app_text.dart';
 import '../../../../shared/widgets/layout/companion_card_surface_widget.dart';
@@ -125,22 +128,7 @@ class SquarePostCardWidget extends StatelessWidget {
                   child: _assetIcon('more_icon'),
                 ),
               ),
-            TextButton.icon(
-              onPressed: onLike,
-              icon: isLiked
-                  ? Icon(Icons.favorite, size: 24.r, color: Colors.pinkAccent)
-                  : _assetIcon('like_icon'),
-              label: Text(
-                post.likeCount + (isLiked ? 1 : 0) > 0
-                    ? '${post.likeCount + (isLiked ? 1 : 0)}'
-                    : '点赞',
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: isLiked
-                    ? Colors.pinkAccent
-                    : const Color(0xFF999999),
-              ),
-            ),
+            _likeButton(context),
             TextButton.icon(
               onPressed: onComment,
               icon: _assetIcon('comment_icon'),
@@ -154,6 +142,39 @@ class SquarePostCardWidget extends StatelessWidget {
       ],
     ),
   );
+
+  Widget _likeButton(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final count = post.likeCount + (isLiked ? 1 : 0);
+    final labelWidth = math.max(32.w, '${post.likeCount + 1}'.length * 10.sp);
+    return Semantics(
+      selected: isLiked,
+      child: TextButton.icon(
+        onPressed: onLike,
+        icon: SizedBox.square(
+          dimension: 24.r,
+          child: AnimatedSwitcher(
+            duration: Duration(milliseconds: reduceMotion ? 0 : 160),
+            child: Icon(
+              isLiked ? Icons.favorite : Icons.favorite_border,
+              key: ValueKey(isLiked),
+              size: 24.r,
+              color: isLiked ? Colors.pinkAccent : const Color(0xFF999999),
+            ),
+          ),
+        ),
+        label: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: labelWidth),
+          child: ActionMotionLabel(count > 0 ? '$count' : '点赞'),
+        ),
+        style: TextButton.styleFrom(
+          foregroundColor: isLiked
+              ? Colors.pinkAccent
+              : const Color(0xFF999999),
+        ),
+      ),
+    );
+  }
 
   Widget _assetIcon(String name) =>
       AppImage(src: squareAsset(name), width: 24.r, height: 24.r);

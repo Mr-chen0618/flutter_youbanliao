@@ -49,3 +49,17 @@ SquarePost.likeCount/commentCount 为样本基数，旧数据缺省0。点赞显
 用户追加明确授权后，已接入现有账号messagesProvider.blocked来源；以peerId或thread.id匹配固定视频作者ID，拉黑后从当前列表移除，解除恢复。SquareVideoFeed以账号ID及过滤后视频ID序列为PageView key，变更时索引归零并销毁旧播放器；旧滚动回调校验目录key，避免异步回调污染过滤后的索引。全部作者拉黑显示统一AppEmptyState“暂无可展示的视频”。没有删除素材或修改账号黑名单契约。
 
 涉及square_video_feed.dart。已完成上述代码，定向静态分析零问题；视频互动回归结果和fake播放器独立回归由tester记录。未完成：无本次编码待办；其他审计风险仍仅列出。未验证：真机声音、后台播放及外部服务，未构建。下一步独立执行当前项/末项过滤、全空、解除恢复及账号切换。
+
+## 2026-12-30 动态点赞过渡
+
+广场图文动态与动态详情复用的 `SquarePostCardWidget` 接入按压反馈。点赞时实心心形轻弹，取消时淡回空心，计数淡入淡出。过渡由动态 ID 和点赞状态驱动，沿用现有 `SquareNotifier.toggleLike`。开启减少动态效果时直接切换心形和计数。下一步在 iOS 上核对连续点赞、取消和列表滚动时的手感。
+
+Flutter 3.44.0 下，`test/main_tabs_mock_test.dart` 内点赞、计数和刷新状态的定向用例 1/1 通过，新增中间帧断言。日志为 `/tmp/flutter-ios-app-square-like-motion.log`。改动文件定向 `dart analyze`、格式检查和 `git diff --check` 通过。iOS 构建和手动验收未执行。
+
+后续 Debug 包已覆盖安装并启动到 iPhone 17（iOS 26.1）「友伴聊 1.0.3 QA」，已打开「广场 / 发现」并确认点赞按钮可见。构建和启动日志为 `/tmp/flutter-ios-app-square-like-simulator.log`，页面截图为 `/tmp/flutter-ios-app-square-like-simulator.png`。实际点赞动效留待用户体验。
+
+### 2026-12-30 点赞爱心固定位置
+
+按试用反馈移除 `SquarePostCardWidget` 点赞的弹跳与按压缩放。空心和实心使用同尺寸同轮廓图标，仅交叉淡入淡出。计数预留宽度，点赞前后图标位置不变。Flutter 3.44.0 下，广场点赞定向用例 1/1 通过，覆盖点赞前、中间帧和取消后的爱心矩形。定向分析及 `git diff --check` 通过。日志为 `/tmp/flutter-ios-app-square-like-stable.log`。下一步可在模拟器连续点赞及取消，检查过渡手感。
+
+本轮已构建并覆盖安装到 iPhone 17（iOS 26.1）「友伴聊 1.0.3 QA」，应用已停在「广场 / 发现」。启动日志为 `/tmp/flutter-ios-app-square-like-stable-simulator.log`，页面截图为 `/tmp/flutter-ios-app-square-like-stable-simulator.png`。

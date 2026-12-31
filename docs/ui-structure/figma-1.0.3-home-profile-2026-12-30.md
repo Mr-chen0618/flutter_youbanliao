@@ -37,3 +37,17 @@ Flutter 3.44.0 下 `flutter test --no-pub --reporter expanded test/home_page_tes
 Flutter 3.44.0 下 `flutter test --no-pub --reporter expanded test/home_page_test.dart` 通过 18/18，覆盖三种屏幕尺寸下的头像和标识渲染，以及切换后保留样本和标识。日志为 `/tmp/flutter-ios-app-newcomer-avatar-2026-12-30.log`。`git diff --check` 通过。本次未执行 iOS 构建或设备测试。
 
 后续已将工作区版本构建、覆盖安装并启动到 iPhone 17（iOS 26.1）「友伴聊 1.0.3 QA」，首页正常显示。构建和启动日志为 `/tmp/flutter-ios-app-newcomer-avatar-simulator.log`，首页截图为 `/tmp/flutter-ios-app-newcomer-avatar-simulator.png`。新人 Tab 设备视觉仍待核对。
+
+## 2026-12-30 首页第一批交互动效
+
+- 首页 Tab 选中装饰滑动，列表短淡入，按 Tab 记住滚动位置。推荐和新人的当前名单、次序及滚动位置在来回切换时保留。
+- 从推荐、新人卡进入他人主页时，以头像连到详情封面。首页活动卡用活动图连到活动封面。详情加载时先用来源图提供转场目标，返回时收回可见源卡。登录后的独立导航器使用自己的 `HeroController`，原生页面转场沿用现有配置，其他详情入口继续兼容原 ID 参数。从首页进入时先展示来源头像，仍可点击相册缩略图切换。
+- 打招呼、关注、报名等按钮按下轻缩，成功时根据实际结果提示或更新状态。主页发招呼成功显示勾选；关注和报名状态文案交叉淡入淡出。开启减少动态效果时，跳过共享图片位移和按钮缩放，Tab 内容改用短淡入。
+
+Flutter 3.44.0 下，`flutter test --no-pub --reporter expanded test/home_page_test.dart test/activity_join_guard_test.dart` 19/19 通过，`test/auth_gate_navigation_test.dart` 2/2 通过。登录流程用例在动画中间帧验证推入和返回时的图片都进入转场浮层。日志分别为 `/tmp/flutter-ios-app-first-motion-test.log` 与 `/tmp/flutter-ios-app-first-motion-auth-test.log`。
+
+改动文件定向 `dart analyze`、格式检查及 `git diff --check` 通过。最终 Debug 包已构建并覆盖安装到 iPhone 17（iOS 26.1）「友伴聊 1.0.3 QA」，确认进入首页。证据为 `/tmp/flutter-ios-app-first-motion-build-final.log`、`/tmp/flutter-ios-app-first-motion-launch.log` 及 `/tmp/flutter-ios-app-first-motion-home.png`。当前已完成首批实现及自动化验证。模拟器只做启动确认，下一步体验首页切换、进入详情再返回；真机触感和视觉手感仍待验证。
+
+### 2026-12-31 当前分支提交前回归
+
+使用 Flutter 3.44.0 执行 `flutter test --no-pub test/auth_gate_navigation_test.dart test/home_page_test.dart test/main_tabs_mock_test.dart`，32 通过、2 失败。失败为招呼发送后的消息预览缺失和「我的动态」入口缺失，与[较早的隔离基线记录](../testing/figma-1.2.1-regression-2026-12-30.md)一致。原始日志 `/tmp/youbanliao-temp-103-push-tests.log`。本轮只提交当前分支变更，两个已知失败留待后续排查。

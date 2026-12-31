@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_app_framework/app/di/home_dependencies.dart';
 import 'package:flutter_app_framework/app/navigation/app_navigator.dart';
 import 'package:flutter_app_framework/app/navigation/main_tab_shell.dart';
+import 'package:flutter_app_framework/app/navigation/route_names.dart';
+import 'package:flutter_app_framework/features/activity/presentation/pages/activity_detail_page.dart';
 import 'package:flutter_app_framework/features/home/data/enum/home_mock_scenario_enum.dart';
 import 'package:flutter_app_framework/features/home/data/mock/home_mock_server.dart';
 import 'package:flutter_app_framework/main.dart';
@@ -159,8 +161,20 @@ void main() {
       final nextPosition = tester.getTopLeft(nextPeer);
       expect(nextPosition.dx, greaterThan(firstPosition.dx));
       expect(nextPosition.dy, closeTo(firstPosition.dy, 1));
+      final coverHero = find.byWidgetPredicate(
+        (widget) =>
+            widget is Hero && widget.tag == RouteNames.userDetail(peer.id),
+      );
+      expect(
+        find.descendant(of: gridPeer, matching: coverHero),
+        findsOneWidget,
+      );
       await tester.tap(gridPeer);
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: find.byType(UserDetailPage), matching: coverHero),
+        findsOneWidget,
+      );
       expect(
         tester.widget<UserDetailPage>(find.byType(UserDetailPage)).userId,
         peer.id,
@@ -168,6 +182,10 @@ void main() {
       await tester.tap(find.byTooltip('返回').hitTestable().first);
       await tester.pumpAndSettle();
       expect(grid, findsOneWidget);
+      expect(
+        find.descendant(of: gridPeer, matching: coverHero),
+        findsOneWidget,
+      );
       await tester.tap(find.text('推荐'));
       await tester.pumpAndSettle();
       expect(grid, findsNothing);
@@ -308,7 +326,10 @@ void main() {
           for (final activity in (catalog['activities'] as List).cast<Map>())
             {
               ...activity,
-              if (activity['id'] == 'A002') 'eventTime': '2027-01-01T17:30:00',
+              if (activity['id'] == 'A002') ...{
+                'eventTime': '2027-01-01T17:30:00',
+                'gender': '仅限女生',
+              },
             },
         ],
       },
@@ -349,6 +370,15 @@ void main() {
     await tester.tap(activity);
     await tester.pumpAndSettle();
     expect(find.text('发布人：海盐芝士'), findsOneWidget);
+    final restrictedLabel = find.text('本活动仅限女生报名');
+    final restrictedButton = find.widgetWithText(TextButton, '本活动仅限女生报名');
+    final chatButton = find.widgetWithText(TextButton, '聊一聊');
+    expect(tester.widget<Text>(restrictedLabel).maxLines, 1);
+    expect(tester.widget<TextButton>(restrictedButton).onPressed, isNull);
+    expect(
+      tester.getSize(restrictedButton).height,
+      closeTo(tester.getSize(chatButton).height, 0.1),
+    );
     await tester.tap(find.byTooltip('返回').hitTestable().first);
     await tester.pumpAndSettle();
     expect(find.text('发布的活动'), findsOneWidget);
@@ -464,6 +494,7 @@ void main() {
     await tester.tap(find.text('打招呼').hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('招呼已发出，等待对方回复'), findsOneWidget);
+    expect(find.byKey(const ValueKey('greeting-sent')), findsOneWidget);
     expect(find.byType(ChatPage), findsNothing);
     final messages = container.read(messagesProvider);
     final thread = messages.threads.singleWhere(
@@ -665,7 +696,34 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('活动'));
     await tester.pumpAndSettle();
-    expect(find.text('海鲜大排档'), findsWidgets);
+    final activityCard = find
+        .widgetWithText(HomeActivityCardWidget, '海鲜大排档')
+        .hitTestable()
+        .first;
+    final activity = tester
+        .widget<HomeActivityCardWidget>(activityCard)
+        .activity;
+    final coverHero = find.byWidgetPredicate(
+      (widget) =>
+          widget is Hero &&
+          widget.tag == RouteNames.activityDetail(activity.id),
+    );
+    expect(
+      find.descendant(of: activityCard, matching: coverHero),
+      findsOneWidget,
+    );
+    await tester.tap(activityCard);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(ActivityDetailPage), matching: coverHero),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('返回').hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: activityCard, matching: coverHero),
+      findsOneWidget,
+    );
     await tester.tap(find.text('户外'));
     await tester.pumpAndSettle();
     expect(find.text('海鲜大排档'), findsNothing);

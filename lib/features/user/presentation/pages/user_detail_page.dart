@@ -14,6 +14,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../app/navigation/app_navigator.dart';
 import '../../../../app/navigation/route_names.dart';
 import '../../../../shared/widgets/images/app_image.dart';
+import '../../../../shared/widgets/images/detail_cover_hero.dart';
+import '../../../../shared/widgets/gestures/press_feedback.dart';
 import '../../../activity/presentation/providers/activity_detail_provider.dart';
 import '../../../home/presentation/constant/home_assets_constant.dart';
 import '../../../home/data/model/home_category_model.dart';
@@ -38,8 +40,9 @@ import '../widgets/peer_profile_section_tabs.dart';
 
 /// 按用户 ID 展示相册、资料、发布活动和动态。
 class UserDetailPage extends ConsumerStatefulWidget {
-  const UserDetailPage({super.key, required this.userId});
+  const UserDetailPage({super.key, required this.userId, this.transitionImage});
   final String userId;
+  final String? transitionImage;
 
   static Future<void> open(BuildContext context, String id) async {
     await AppNavigator.push<void>(
@@ -56,7 +59,9 @@ class UserDetailPage extends ConsumerStatefulWidget {
 
 class _UserDetailPageState extends ConsumerState<UserDetailPage> {
   bool _discoveryRecorded = false;
-  int _photo = 0;
+  late int _photo = widget.transitionImage == null ? 0 : -1;
+  final _coverKey = GlobalKey();
+  bool _greetingSent = false;
   int _play = 0;
   bool _saving = false;
   PeerProfileSection _section = PeerProfileSection.profile;
@@ -71,6 +76,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
       if (mounted) {
         ref.invalidate(followedActivityPublisherIdsProvider);
         ref.invalidate(activityDetailProvider);
+        if (!current) HapticFeedback.lightImpact();
       }
     } catch (_) {
       if (mounted) {
@@ -101,10 +107,41 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
         );
   }
 
-  Widget _placeholder(Widget child) => Scaffold(
-    appBar: AppBar(title: const Text('用户详情')),
-    body: Center(child: child),
+  Widget _cover(String image, {double? height}) => DetailCoverHero(
+    key: _coverKey,
+    tag: widget.transitionImage == null
+        ? null
+        : RouteNames.userDetail(widget.userId),
+    child: AppImage(
+      src: image,
+      width: double.infinity,
+      height: height,
+      fit: BoxFit.cover,
+    ),
   );
+
+  Widget _placeholder(Widget child) {
+    final image = widget.transitionImage;
+    return Scaffold(
+      extendBodyBehindAppBar: image != null,
+      appBar: AppBar(
+        title: const Text('用户详情'),
+        backgroundColor: image == null ? null : Colors.transparent,
+        foregroundColor: image == null ? null : Colors.white,
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (image != null)
+            Align(
+              alignment: Alignment.topCenter,
+              child: _cover(image, height: 446.w),
+            ),
+          Center(child: child),
+        ],
+      ),
+    );
+  }
 
   /// 组合照片、资料和用户发布的内容。
   Widget _content(UserDetail detail) {
@@ -462,6 +499,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                         '打招呼',
                         'message',
                         outlined: true,
+                        completed: _greetingSent,
                         onPressed: () {
                           final greeting = ref
                               .read(messagesProvider.notifier)
@@ -478,6 +516,8 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
                             AppToast.show(MessageThread.waitingForReplyMessage);
                             return;
                           }
+                          setState(() => _greetingSent = true);
+                          HapticFeedback.lightImpact();
                           AppToast.show('招呼已发出，等待对方回复');
                         },
                       ),
@@ -501,9 +541,8 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
       children: [
         Positioned.fill(
           bottom: editable ? 0 : 4.w,
-          child: AppImage(
-            src: photos[_photo.clamp(0, photos.length - 1)],
-            fit: BoxFit.cover,
+          child: _cover(
+            _photo < 0 ? avatar : photos[_photo.clamp(0, photos.length - 1)],
           ),
         ),
         Align(
@@ -792,6 +831,7 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
     String icon, {
     required VoidCallback onPressed,
     bool outlined = false,
+    bool completed = false,
   }) {
     final style = FilledButton.styleFrom(
       backgroundColor: outlined ? Colors.white : const Color(0xFFFFD152),
@@ -803,11 +843,24 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
           ? const BorderSide(color: Color(0xFF333333), width: 2)
           : null,
     );
-    return FilledButton.icon(
-      onPressed: onPressed,
-      style: style,
-      icon: _versionIcon(icon, 24),
-      label: Text(label, style: _style(16, weight: FontWeight.w500)),
+    return PressFeedback(
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        style: style,
+        icon: AnimatedSwitcher(
+          duration: Duration(
+            milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 160,
+          ),
+          child: completed
+              ? Icon(
+                  Icons.check_rounded,
+                  key: const ValueKey('greeting-sent'),
+                  size: 24.r,
+                )
+              : _versionIcon(icon, 24),
+        ),
+        label: Text(label, style: _style(16, weight: FontWeight.w500)),
+      ),
     );
   }
 
@@ -1407,18 +1460,24 @@ class _UserDetailPageState extends ConsumerState<UserDetailPage> {
   }
 
   Widget _followButton(String label, {required VoidCallback? onTap}) =>
-      FilledButton(
-        onPressed: onTap,
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFFFD152),
-          foregroundColor: const Color(0xFF180E04),
-          minimumSize: Size(69.w, 32.h),
-          padding: EdgeInsets.symmetric(horizontal: 12.w),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12.r),
+      PressFeedback(
+        enabled: onTap != null,
+        child: FilledButton(
+          onPressed: onTap,
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFFFD152),
+            foregroundColor: const Color(0xFF180E04),
+            minimumSize: Size(69.w, 32.h),
+            padding: EdgeInsets.symmetric(horizontal: 12.w),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+          ),
+          child: ActionMotionLabel(
+            label,
+            textStyle: _style(14, weight: FontWeight.w500),
           ),
         ),
-        child: Text(label, style: _style(14, weight: FontWeight.w500)),
       );
 }

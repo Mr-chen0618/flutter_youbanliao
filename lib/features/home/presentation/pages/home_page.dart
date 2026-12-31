@@ -25,7 +25,22 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> {
+class _HomePageState extends ConsumerState<HomePage>
+    with SingleTickerProviderStateMixin {
+  late final _feedAnimation = AnimationController(vsync: this, value: 1);
+  late final _feedOpacity = _feedAnimation.drive(
+    Tween<double>(
+      begin: .72,
+      end: 1,
+    ).chain(CurveTween(curve: Curves.easeOutCubic)),
+  );
+
+  @override
+  void dispose() {
+    _feedAnimation.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +80,12 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(homeProvider.select((state) => state.kind), (_, _) {
+      _feedAnimation.duration = Duration(
+        milliseconds: MediaQuery.disableAnimationsOf(context) ? 90 : 200,
+      );
+      _feedAnimation.forward(from: 0);
+    });
     final state = ref.watch(homeProvider);
     final model = ref.read(homeProvider.notifier);
     final feed = state.feed.value;
@@ -87,7 +108,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             color: homeInk,
             onRefresh: model.loadHome,
             child: CustomScrollView(
-              key: const PageStorageKey('home-feed'),
+              key: PageStorageKey(state.kind),
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(
@@ -118,90 +139,113 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onChanged: model.changeFeedKind,
                   ),
                 ),
-                if (state.feed.isLoading && feed == null)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: CircularProgressIndicator(color: homeYellow),
-                    ),
-                  )
-                else if (state.feed.hasError)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          homeText('加载失败，请重试', 15),
-                          TextButton(
-                            onPressed: model.loadHome,
-                            child: const Text('重试'),
+                SliverFadeTransition(
+                  opacity: _feedOpacity,
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      if (state.feed.isLoading && feed == null)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: CircularProgressIndicator(color: homeYellow),
                           ),
-                        ],
-                      ),
-                    ),
-                  )
-                else if (empty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: AppEmptyState(
-                        message: switch (state.kind) {
-                          HomeFeedKindEnum.activities => '暂无活动',
-                          HomeFeedKindEnum.newcomers => '暂无新人',
-                          _ => '暂无友伴',
-                        },
-                      ),
-                    ),
-                  )
-                else if (grid)
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(10.w, 4.h, 11.w, 12.h),
-                    sliver: SliverGrid.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 8.w,
-                        mainAxisSpacing: 8.w,
-                        mainAxisExtent: 228.w,
-                      ),
-                      itemCount: companions.length,
-                      itemBuilder: (context, index) => HomeCompanionItemWidget(
-                        key: ValueKey(companions[index].id),
-                        person: companions[index],
-                        layout: HomeCompanionLayout.discoveryGrid,
-                      ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      12.w,
-                      activities ? 8.h : 6.h,
-                      12.w,
-                      activities ? 62.h : 12.h,
-                    ),
-                    sliver: SliverList.builder(
-                      itemCount: activities ? events.length : companions.length,
-                      itemBuilder: (context, index) => Padding(
-                        padding: EdgeInsets.only(bottom: 8.h),
-                        child: activities
-                            ? HomeActivityCardWidget(
-                                key: ValueKey(events[index].id),
-                                activity: events[index],
-                                onTap: () => AppNavigator.pushNamed<void>(
-                                  context,
-                                  RouteNames.activityDetail(events[index].id),
-                                  arguments: events[index].id,
+                        )
+                      else if (state.feed.hasError)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                homeText('加载失败，请重试', 15),
+                                TextButton(
+                                  onPressed: model.loadHome,
+                                  child: const Text('重试'),
                                 ),
-                              )
-                            : HomeCompanionItemWidget(
-                                key: ValueKey(companions[index].id),
-                                person: companions[index],
-                                layout: HomeCompanionLayout.discoveryRow,
-                              ),
-                      ),
-                    ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else if (empty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: AppEmptyState(
+                              message: switch (state.kind) {
+                                HomeFeedKindEnum.activities => '暂无活动',
+                                HomeFeedKindEnum.newcomers => '暂无新人',
+                                _ => '暂无友伴',
+                              },
+                            ),
+                          ),
+                        )
+                      else if (grid)
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(10.w, 4.h, 11.w, 12.h),
+                          sliver: SliverGrid.builder(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 8.w,
+                                  mainAxisSpacing: 8.w,
+                                  mainAxisExtent: 228.w,
+                                ),
+                            itemCount: companions.length,
+                            itemBuilder: (context, index) =>
+                                HomeCompanionItemWidget(
+                                  key: ValueKey(companions[index].id),
+                                  person: companions[index],
+                                  layout: HomeCompanionLayout.discoveryGrid,
+                                ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            12.w,
+                            activities ? 8.h : 6.h,
+                            12.w,
+                            activities ? 62.h : 12.h,
+                          ),
+                          sliver: SliverList.builder(
+                            itemCount: activities
+                                ? events.length
+                                : companions.length,
+                            itemBuilder: (context, index) => Padding(
+                              padding: EdgeInsets.only(bottom: 8.h),
+                              child: activities
+                                  ? HomeActivityCardWidget(
+                                      key: ValueKey(events[index].id),
+                                      activity: events[index],
+                                      coverTag: events[index].image.isEmpty
+                                          ? null
+                                          : RouteNames.activityDetail(
+                                              events[index].id,
+                                            ),
+                                      onTap: () => AppNavigator.pushNamed<void>(
+                                        context,
+                                        RouteNames.activityDetail(
+                                          events[index].id,
+                                        ),
+                                        arguments: events[index].image.isEmpty
+                                            ? events[index].id
+                                            : (
+                                                id: events[index].id,
+                                                image: events[index].image,
+                                              ),
+                                      ),
+                                    )
+                                  : HomeCompanionItemWidget(
+                                      key: ValueKey(companions[index].id),
+                                      person: companions[index],
+                                      layout: HomeCompanionLayout.discoveryRow,
+                                    ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

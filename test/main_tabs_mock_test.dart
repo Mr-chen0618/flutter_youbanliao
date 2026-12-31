@@ -125,9 +125,18 @@ void main() {
         of: card,
         matching: find.text(count > 0 ? '$count' : '点赞'),
       );
+      Finder heart(IconData icon) =>
+          find.descendant(of: card, matching: find.byIcon(icon));
+      final initialHeart = tester.getRect(heart(Icons.favorite_border));
       await tester.tap(likeLabel(base));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(likeLabel(base), findsOneWidget);
+      expect(likeLabel(base + 1), findsOneWidget);
+      expect(tester.getRect(heart(Icons.favorite)), initialHeart);
       await tester.pumpAndSettle();
       expect(likeLabel(base + 1), findsOneWidget);
+      expect(likeLabel(base), findsNothing);
       expect(find.text('已点赞'), findsNothing);
       final refresh = find.byType(RefreshIndicator).hitTestable().first;
       await tester.widget<RefreshIndicator>(refresh).onRefresh();
@@ -136,6 +145,7 @@ void main() {
       await tester.tap(likeLabel(base + 1));
       await tester.pumpAndSettle();
       expect(likeLabel(base), findsOneWidget);
+      expect(tester.getRect(heart(Icons.favorite_border)), initialHeart);
       Future<void> menu() async {
         await tester.tap(find.byTooltip('更多操作').hitTestable().first);
         await tester.pumpAndSettle();

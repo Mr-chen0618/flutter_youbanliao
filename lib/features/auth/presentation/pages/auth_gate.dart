@@ -95,6 +95,7 @@ class _AccountNavigator extends ConsumerStatefulWidget {
 }
 
 class _AccountNavigatorState extends ConsumerState<_AccountNavigator> {
+  final _heroController = MaterialApp.createMaterialHeroController();
   bool _leaving = false, _deleteRequested = false;
   Object? _exitError;
   bool _deletionCompleted = false;
@@ -166,11 +167,15 @@ class _AccountNavigatorState extends ConsumerState<_AccountNavigator> {
     if (_leaving) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    return Navigator(
-      observers: [RouteObserverService()],
-      onGenerateRoute: (settings) => settings.name == '/'
-          ? MaterialPageRoute<void>(builder: (_) => const MainTabShell())
-          : AppRouter.onGenerateRoute(settings),
+    // The auth root owns a different Navigator and Hero controller.
+    return HeroControllerScope(
+      controller: _heroController,
+      child: Navigator(
+        observers: [RouteObserverService()],
+        onGenerateRoute: (settings) => settings.name == '/'
+            ? MaterialPageRoute<void>(builder: (_) => const MainTabShell())
+            : AppRouter.onGenerateRoute(settings),
+      ),
     );
   }
 }

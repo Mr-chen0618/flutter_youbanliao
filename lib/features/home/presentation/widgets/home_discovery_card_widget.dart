@@ -1,6 +1,10 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+
+import '../../../../app/navigation/route_names.dart';
+import '../../../../shared/widgets/gestures/press_feedback.dart';
+import '../../../../shared/widgets/images/detail_cover_hero.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../shared/widgets/gestures/app_tap_area.dart';
@@ -37,12 +41,17 @@ class HomeDiscoveryRowCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppImage(
-            src: person.avatar,
-            width: 72.w,
-            height: 93.w,
-            radius: 8.r,
-            fit: BoxFit.cover,
+          DetailCoverHero(
+            tag: person.avatar.isEmpty
+                ? null
+                : RouteNames.userDetail(person.id),
+            child: AppImage(
+              src: person.avatar,
+              width: 72.w,
+              height: 93.w,
+              radius: 8.r,
+              fit: BoxFit.cover,
+            ),
           ),
           SizedBox(width: 8.w),
           Expanded(
@@ -112,7 +121,12 @@ class HomeDiscoveryGridCard extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Color(0xFF111111)),
-          AppImage(src: person.avatar, fit: BoxFit.cover),
+          DetailCoverHero(
+            tag: person.avatar.isEmpty
+                ? null
+                : RouteNames.userDetail(person.id),
+            child: AppImage(src: person.avatar, fit: BoxFit.cover),
+          ),
           if (person.isOnline)
             Positioned(
               left: 8.w,
@@ -351,31 +365,33 @@ class _GreetingButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    child: AppTapArea(
-      onTap: onTap,
-      child: Container(
-        constraints: BoxConstraints(
-          minWidth: (large ? 112 : 69).w,
-          minHeight: (large ? 33 : 26).w,
-        ),
-        padding: EdgeInsets.symmetric(horizontal: (large ? 10 : 6).w),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFDA48),
-          borderRadius: BorderRadius.circular(30.r),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            homeAsset(HomeAssets.greetingIcon, large ? 20 : 15),
-            SizedBox(width: (large ? 5 : 3).w),
-            homeText(
-              '打招呼',
-              large ? 14 : 11,
-              color: const Color(0xFF1E1C16),
-              weight: FontWeight.w600,
-            ),
-          ],
+    child: PressFeedback(
+      child: AppTapArea(
+        onTap: onTap,
+        child: Container(
+          constraints: BoxConstraints(
+            minWidth: (large ? 112 : 69).w,
+            minHeight: (large ? 33 : 26).w,
+          ),
+          padding: EdgeInsets.symmetric(horizontal: (large ? 10 : 6).w),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFDA48),
+            borderRadius: BorderRadius.circular(30.r),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              homeAsset(HomeAssets.greetingIcon, large ? 20 : 15),
+              SizedBox(width: (large ? 5 : 3).w),
+              homeText(
+                '打招呼',
+                large ? 14 : 11,
+                color: const Color(0xFF1E1C16),
+                weight: FontWeight.w600,
+              ),
+            ],
+          ),
         ),
       ),
     ),

@@ -13,3 +13,11 @@
 验证结果见对应 testing/activity-detail-2026-11-19.md。下一步：tester复核定向测试及diff，再在iOS设备按375基准验收。
 
 2026-11-19 后续环境纠正：按用户要求use_flutter_android切换Flutter3.35.7并pub get；最终两文件分析和17项回归通过，见测试记录后续环境纠正章节。
+
+## 2026-12-30 底部按钮限制文案单行显示
+
+用户截图中的「本活动仅限女生报名」会在左侧窄按钮内折行，使两枚底部按钮高低不齐。`ActivityDetailPage` 的底部胶囊按钮保留完整文案，宽度不足时才缩小文字，使其单行显示。报名限制、禁用状态和聊天入口沿用原逻辑。未改变数据契约。
+
+Flutter 3.44.0 下 `flutter test --no-pub --reporter expanded test/home_page_test.dart test/activity_join_guard_test.dart` 19/19 通过，覆盖 375×812 下禁用按钮的单行、等高及报名限制。定向 `dart analyze` 两个改动文件无问题，格式和 `git diff --check` 通过。日志为 `/tmp/flutter-ios-app-activity-button-2026-12-30.log`。未运行 iOS 构建或设备测试，后续可按截图相同入口核对窄屏和大字号。
+
+后续已将修复构建、覆盖安装并启动到 iPhone 17（iOS 26.1）「友伴聊 1.0.3 QA」，已确认进入首页。构建及启动日志为 `/tmp/flutter-ios-app-activity-button-simulator.log`，截图为 `/tmp/flutter-ios-app-activity-button-simulator.png`。活动详情底栏的设备视觉仍待核对。

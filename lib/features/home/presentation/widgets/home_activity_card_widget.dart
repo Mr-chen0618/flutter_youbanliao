@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../shared/widgets/gestures/app_tap_area.dart';
 import '../../../../shared/widgets/images/app_image.dart';
 import '../../data/model/home_model.dart';
+import '../../../../shared/widgets/images/detail_cover_hero.dart';
 import '../constant/home_assets_constant.dart';
 import '../constant/home_style_constant.dart';
 import 'home_card_surface_widget.dart';
@@ -14,9 +15,11 @@ class HomeActivityCardWidget extends StatefulWidget {
     super.key,
     required this.activity,
     required this.onTap,
+    this.coverTag,
   });
   final HomeActivityModel activity;
   final VoidCallback onTap;
+  final String? coverTag;
 
   @override
   State<HomeActivityCardWidget> createState() => _HomeActivityCardWidgetState();
@@ -97,11 +100,14 @@ class _HomeActivityCardWidgetState extends State<HomeActivityCardWidget> {
               ),
             ),
             SizedBox(width: 8.w),
-            AppImage(
-              src: widget.activity.image,
-              width: 82.r,
-              height: 82.r,
-              radius: 8.r,
+            DetailCoverHero(
+              tag: widget.coverTag,
+              child: AppImage(
+                src: widget.activity.image,
+                width: 82.r,
+                height: 82.r,
+                radius: 8.r,
+              ),
             ),
           ],
         ),

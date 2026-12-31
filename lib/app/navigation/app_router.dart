@@ -6,6 +6,7 @@ import '../../features/user/presentation/pages/user_detail_page.dart';
 import '../../features/example/presentation/pages/example_page.dart';
 import '../../features/home/presentation/pages/companion_list_page.dart';
 import '../../features/home/presentation/providers/companion_list_provider.dart';
+import '../../shared/widgets/images/detail_cover_hero.dart';
 import 'app_navigator.dart';
 import 'route_names.dart';
 
@@ -14,13 +15,21 @@ class AppRouter {
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final name = settings.name ?? '';
-    final id = settings.arguments;
+    final arguments = settings.arguments;
+    final cover = arguments is DetailCoverArguments ? arguments : null;
+    final id = cover?.id ?? arguments;
     if (id is String && id.isNotEmpty) {
       if (name == RouteNames.activityDetail(id)) {
-        return _pageRoute(settings, ActivityDetailPage(activityId: id));
+        return _pageRoute(
+          settings,
+          ActivityDetailPage(activityId: id, transitionImage: cover?.image),
+        );
       }
       if (name == RouteNames.userDetail(id)) {
-        return _pageRoute(settings, UserDetailPage(userId: id));
+        return _pageRoute(
+          settings,
+          UserDetailPage(userId: id, transitionImage: cover?.image),
+        );
       }
       if (name == RouteNames.chat(id)) {
         return _pageRoute(settings, ChatPage(threadId: id));

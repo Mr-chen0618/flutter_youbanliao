@@ -1,6 +1,7 @@
 import '../../../../app/navigation/app_navigator.dart';
 import '../../../../app/navigation/route_names.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/model/home_model.dart';
 import 'home_companion_card_widget.dart';
@@ -26,7 +27,9 @@ class HomeCompanionItemWidget extends ConsumerWidget {
     AppNavigator.pushNamed<void>(
       context,
       RouteNames.userDetail(person.id),
-      arguments: person.id,
+      arguments: layout == HomeCompanionLayout.classic || person.avatar.isEmpty
+          ? person.id
+          : (id: person.id, image: person.avatar),
     );
   }
 
@@ -40,6 +43,8 @@ class HomeCompanionItemWidget extends ConsumerWidget {
     }
     if (!greeting.sent) {
       AppToast.show(MessageThread.waitingForReplyMessage);
+    } else {
+      HapticFeedback.lightImpact();
     }
     final id = greeting.id;
     AppNavigator.pushNamed<void>(context, RouteNames.chat(id), arguments: id);

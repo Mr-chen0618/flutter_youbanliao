@@ -6,6 +6,7 @@ import '../../../../shared/widgets/images/app_image.dart';
 import '../../../../shared/widgets/layout/companion_page_surface.dart';
 import '../../../../shared/widgets/layout/companion_card_surface_widget.dart';
 import '../../../../shared/widgets/feedback/app_toast.dart';
+import '../../../../shared/widgets/gestures/press_feedback.dart';
 import '../../data/model/activity_detail.dart';
 import '../providers/activity_detail_provider.dart';
 import '../providers/activity_reputation_provider.dart';
@@ -40,6 +41,11 @@ class _ActivityJoinPageState extends ConsumerState<ActivityJoinPage> {
   Widget build(BuildContext context) {
     final activity = widget.activity;
     final reputation = ref.watch(activityReputationProvider);
+    final canSubmit =
+        _agreed &&
+        !_saving &&
+        reputation.hasValue &&
+        activity.joinBlockedReason == null;
     return CompanionPageSurface(
       title: '报名确认',
       child: Column(
@@ -140,20 +146,17 @@ class _ActivityJoinPageState extends ConsumerState<ActivityJoinPage> {
           ),
           Padding(
             padding: EdgeInsets.all(16.w),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFFFD04F),
-                foregroundColor: Colors.black,
-                minimumSize: Size.fromHeight(48.h),
+            child: PressFeedback(
+              enabled: canSubmit,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFD04F),
+                  foregroundColor: Colors.black,
+                  minimumSize: Size.fromHeight(48.h),
+                ),
+                onPressed: canSubmit ? _submit : null,
+                child: ActionMotionLabel(_saving ? '提交中' : '提交报名'),
               ),
-              onPressed:
-                  _agreed &&
-                      !_saving &&
-                      reputation.hasValue &&
-                      activity.joinBlockedReason == null
-                  ? _submit
-                  : null,
-              child: Text(_saving ? '提交中' : '提交报名'),
             ),
           ),
         ],

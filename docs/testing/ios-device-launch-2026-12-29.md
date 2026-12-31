@@ -36,3 +36,12 @@
 - Release 首次替换后用户仍报告卡在启动页。本轮核对实际 Dart defines 为 `ENV=dev`、`ENABLE_UME=true`，定位到 UME 的 Dio Inspector 在 `runApp` 之前读取尚未初始化的全局 Dio。改用应用容器中的 `dioProvider` 取得实例。
 - `flutter test --no-pub test/application_startup_page_test.dart` 通过 2/2，见 `/tmp/flutter-ios11-startup-tests.log`。Xcode Release 构建成功，覆盖安装并启动成功，见 `/tmp/flutter-ios11-startup-fix-build.log` 和 `/tmp/flutter-ios11-startup-fix-install.log`。
 - 本机 LLDB 未读到首帧属性，设备画面由用户独立确认。用户报告修复版已离开启动页，进入登录页或首页。其他页面和业务未验证。
+
+## 2026-12-31 Personal Team Release 关闭 UME
+
+- 范围：从 `temp/1.0.3` 当前工作区构建本机测试包。Runner 成品版本为 `1.0.2 (3)`。
+- 配置：使用 Flutter 3.44.0，在临时的 dev JSON 副本内写入 `ENABLE_UME=false`，通过 `flutter build ios --config-only --release` 生成 Xcode 配置。确认 `DART_DEFINES` 内仅有一项 `ENABLE_UME=false`。仓库环境配置和用户现有改动保留。
+- 验证：`xcodebuild` 的 Runner Release 构建成功。使用现有 Personal Team 的 Apple Development 签名，严格签名校验通过，描述文件包含 iPhone 11。用 `devicectl` 覆盖安装、独立启动并确认新安装路径的 Runner 进程（PID 8401）。
+- 证据：`/tmp/youbanliao-no-ume-config.log`、`/tmp/youbanliao-no-ume-build.log`、`/tmp/youbanliao-no-ume-install.log`、`/tmp/youbanliao-no-ume-launch.log`。
+- 待确认：进入应用后的屏幕和 UME 浮标隐藏由手机端目视验收。未执行页面或业务回归。
+- 手机端验收：用户确认已进入应用，Flutter 浮标已隐藏。
